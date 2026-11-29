@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 const statusList = document.querySelector("#status");
 const statusNote = document.querySelector("#status-note");
 const devicesEl = document.querySelector("#devices");

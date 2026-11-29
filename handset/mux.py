@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """usbmuxd plist client for the Apple mobile-device service on Windows.
 
 The service listens on 127.0.0.1:27015 after Apple Devices or iTunes is installed.

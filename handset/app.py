@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Desktop launcher: runs the server and opens Pane in its own app window.
 
 Closing the window quits Pane. Launching a second copy just opens another

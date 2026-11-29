@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Windows API helpers for the Chrome/Edge app window."""
 
 from __future__ import annotations
