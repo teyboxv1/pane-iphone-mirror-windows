@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Status and identity reads for a plugged-in iPhone."""
 
 from __future__ import annotations

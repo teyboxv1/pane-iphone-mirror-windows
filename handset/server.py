@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Local device window. Binds to loopback only."""
 
 from __future__ import annotations

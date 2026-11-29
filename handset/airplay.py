@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Embedded AirPlay audio receiver (Shairport4w) for Windows."""
 
 from __future__ import annotations

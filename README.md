@@ -132,8 +132,12 @@ Open a [GitHub issue](https://github.com/teyboxv1/pane-iphone-mirror-windows/iss
 
 ## License
 
-Copyright (C) Pane contributors
+Copyright (C) 2026 Pane contributors. See [COPYRIGHT.md](COPYRIGHT.md).
 
-Pane is licensed under the [GNU General Public License v3.0](LICENSE).
+Pane is free software, licensed under the [GNU General Public License v3.0 only](LICENSE) (`GPL-3.0-only`). You may use, share, modify, fork and sell it. If you distribute it, you must pass on the same freedoms and the source. See [COMPLIANCE.md](COMPLIANCE.md).
+
+`Pane.exe` bundles third-party software under its own licences: see [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). Each release attaches the corresponding source, the licence texts and an SBOM.
+
+Contributions: [CONTRIBUTING.md](CONTRIBUTING.md) (commits must be signed off under the [DCO](DCO)). Security reports: [SECURITY.md](SECURITY.md). Name and logo: [TRADEMARKS.md](TRADEMARKS.md).
 
 Not affiliated with or endorsed by Apple Inc. iPhone, iPad, iOS, and iPadOS are trademarks of Apple Inc.

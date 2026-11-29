@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Forwards the PC keyboard to the iPhone as a hardware keyboard. Keys are
 // sent by physical position (KeyboardEvent.code -> HID usage); the iPhone's
 // own keyboard layout decides which character is typed.

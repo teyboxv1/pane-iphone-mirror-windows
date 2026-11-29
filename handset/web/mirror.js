@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 const MIRROR = "/mirror";
 const KNOWN_IOS_MAJOR = (() => {
   const raw = new URLSearchParams(window.location.search).get("iosMajor");

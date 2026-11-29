@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 """Xcode's device screen, on Windows.
 
 After Trust, iOS 17.4+ exposes CoreDeviceProxy over the USB service broker,

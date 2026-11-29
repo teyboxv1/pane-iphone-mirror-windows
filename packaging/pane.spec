@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
 # PyInstaller recipe for Pane.exe. Build with packaging\build.ps1.
 import os
 import sys
@@ -16,6 +17,14 @@ datas = [(str(ROOT / "handset" / "web"), "handset/web")]
 _bin_dir = ROOT / "handset" / "bin"
 if _bin_dir.is_dir():
     datas.append((str(_bin_dir), "handset/bin"))
+# Licence and notice files travel inside the exe (GPLv3 sections 4-6, MIT/BSD/Apache
+# notice conditions). build.ps1 collects third-party texts into build\notices first.
+for _notice in ("LICENSE", "COPYRIGHT.md", "THIRD_PARTY_LICENSES.md"):
+    if (ROOT / _notice).is_file():
+        datas.append((str(ROOT / _notice), "licenses"))
+_notices_dir = ROOT / "build" / "notices"
+if _notices_dir.is_dir():
+    datas.append((str(_notices_dir), "licenses/third-party"))
 binaries = []
 hiddenimports = [
     "lzfse",

@@ -19,7 +19,7 @@ VSVersionInfo(
             StringStruct("FileDescription", "Pane - your iPhone on Windows"),
             StringStruct("FileVersion", "1.0.2"),
             StringStruct("InternalName", "Pane"),
-            StringStruct("LegalCopyright", "GPL-3.0-or-later"),
+            StringStruct("LegalCopyright", "Copyright (C) 2026 Pane contributors. GPL-3.0-only."),
             StringStruct("OriginalFilename", "Pane.exe"),
             StringStruct("ProductName", "Pane"),
             StringStruct("ProductVersion", "1.0.2"),
