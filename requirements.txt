@@ -1,2 +1,3 @@
-pymobiledevice3>=11.57,<12
+pymobiledevice3==11.59.0
+pycrashreport==2.0.0
 psutil>=5.9.0

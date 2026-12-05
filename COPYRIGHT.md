@@ -32,6 +32,7 @@ assignment and no CLA, so no single person can relicense the whole of Pane.
 | --- | --- | --- |
 | [teyboxv1](https://github.com/teyboxv1) | Original author and maintainer; all files except the lines below | GPL-3.0-only from the release after 1.0.2; GPL-3.0-or-later as shipped in 1.0.0 to 1.0.2 |
 | [estelledc](https://github.com/estelledc) | Windows mobile hotspot discovery in `handset/wifi.py` and its test in `tests/test_handset.py` (PR 10, commit `3ea47c6`) | Contributed under the project licence at the time (GPL v3; "or later" per the shipped exe metadata). Pane distributes it under GPL-3.0-only. |
+| [liuyyx](https://github.com/liuyyx) | Full iPad screen decoding, rotation, and touch mapping in `handset/web/mirror.js` and related files (PR 11, commit `1f57821`) | Contributed under the project's GPL v3 licence. Pane distributes the combined program under GPL-3.0-only. |
 
 New contributors are added when their first pull request is merged. Every commit from
 now on must carry a `Signed-off-by` line under the [DCO](DCO); see

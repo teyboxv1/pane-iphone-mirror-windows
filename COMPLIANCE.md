@@ -24,7 +24,7 @@ release page as `Pane.exe`** (section 6(d): "equivalent access ... from the same
 | Release file | Contents |
 | --- | --- |
 | `Pane-<v>-source.zip` | `git archive` of the release tag: all of Pane's code, the PyInstaller spec, build scripts and `packaging/requirements-release.txt`, which records the exact dependency versions. |
-| `Pane-<v>-third-party-source.zip` | Source distributions of every GPL, LGPL and MPL Python package in the exe, plus `SOURCE-MANIFEST.txt`. FFmpeg/x264/x265 source is added by hand (below). |
+| `Pane-<v>-third-party-source.zip` | Source distributions of every GPL, LGPL and MPL Python package in the exe, plus `SOURCE-MANIFEST.txt`. For 1.4.0, the pinned PyAV FFmpeg and codec sources and build scripts are included in `pyav-ffmpeg/`. |
 | `Pane-<v>-licenses.zip` | Licence and copyright files of every bundled package, Pane's LICENSE, COPYRIGHT.md and THIRD_PARTY_LICENSES.md. The same files are inside the exe in `licenses\`. |
 | `Pane-<v>.cdx.json` | CycloneDX 1.5 SBOM of the bundled packages. |
 | `SHA256SUMS.txt` | SHA-256 of every file above. |
@@ -33,12 +33,12 @@ The project keeps these files on the release page for as long as it offers that
 `Pane.exe` there, as section 6(d) requires.
 
 **FFmpeg and its codec libraries.** The PyAV wheel bundles FFmpeg built with libx264 and
-libx265 (GPL-2.0-or-later). Before uploading, add to the third-party source zip the
-source for the exact FFmpeg build that the PyAV version in the lock uses. PyAV records
-it in `scripts/ffmpeg-*.json` in its repository at the matching tag, and the
-`pyav-ffmpeg` project publishes the build scripts. Mirror the source tarballs; don't
-just link to them, because upstream links can disappear and the obligation is
-Pane's.
+libx265 (GPL-2.0-or-later). For 1.4.0, `packaging/pyav-ffmpeg-sources.json` records
+the archives and hashes from PyAV 19.0.2's FFmpeg build configuration. The release
+script mirrors these archives and the matching `pyav-ffmpeg` build scripts into the
+third-party source zip. For later releases, update that manifest against the PyAV tag
+and inspect the bundled DLLs before publishing. Mirror the source tarballs; upstream
+links can disappear and the obligation is Pane's.
 
 **Releases 1.0.0 to 1.0.2** were published without these files. To fix this, check out
 each tag, rebuild the environment as closely as possible, and attach the source and
@@ -105,8 +105,7 @@ Build (clean checkout of the tag)
 [ ] python -m pip install --no-deps -r packaging/requirements-release.txt
 [ ] powershell -ExecutionPolicy Bypass -File packaging\release_compliance.ps1 -Version X.Y.Z
 [ ] Read build\third-party-source\SOURCE-MANIFEST.txt; add any "NO SDIST" source by hand
-[ ] Add the FFmpeg / x264 / x265 source for the PyAV build to the third-party source zip
-[ ] Re-run the checksum step (or the script with -SkipBuild) after changing a zip
+[ ] Verify the pinned PyAV FFmpeg source manifest matches the bundled DLLs
 
 Publish
 [ ] gh release upload vX.Y.Z dist\release-X.Y.Z\*

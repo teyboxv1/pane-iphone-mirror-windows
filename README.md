@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="handset/web/logo.svg" width="128" alt="Pane">
+  <img src="handset/web/logo.png" width="128" alt="Pane">
 </p>
 
 <h1 align="center">Pane</h1>
@@ -18,7 +18,7 @@
   <img src="docs/PaneGIF-ezgif.com-optimize.gif" width="900" alt="Pane mirroring an iPhone on Windows">
 </p>
 
-Pane mirrors and controls an iPhone or iPad from Windows with the mouse and keyboard, with no jailbreak, no Mac, and no app installed on the device. Video and input stay on your own computer.
+Pane is iPhone screen mirroring for Windows, a scrcpy for iPhone: an iPhone or iPad screen on the PC, controlled with the mouse and keyboard, with no jailbreak, no Mac, and no app installed on the device. Video and input stay on your own computer.
 
 Live video needs **iOS / iPadOS 27 or newer**. On iOS 26 and older the phone can connect, but it sends no picture.
 
@@ -38,6 +38,8 @@ Its features include:
 * keyboard input, including Ctrl+C / Ctrl+V / Ctrl+A / Ctrl+Z as the matching shortcuts
 * Home, App Switcher, Lock, Siri, volume, mute, Notification Center, and Control Center
 * fit, zoom, rotate, and full-screen touch view
+* save a PNG screenshot or a WebM recording of the picture
+* copy text between the Windows clipboard and the iPhone
 * restart if the picture stalls
 
 ## Prerequisites
@@ -100,6 +102,8 @@ The executable is written to `dist\Pane.exe`.
 | Keyboard | Types into the focused field |
 | Ctrl+C / V / X / A / Z | Copy / Paste / Cut / Select all / Undo |
 | Side buttons on the frame | Lock, volume, mute |
+
+The floating toolbar can sit below or beside the device. Use its orientation button to switch layouts. Open **More → Customize toolbar** to drag tools onto the dock, return them to More, or reorder them. The customization tray also provides a pinned-tool selector with move and remove buttons for keyboard use, plus **Reset to default**. Pane saves the tool order and orientation separately on this PC.
 
 ## How it works
 

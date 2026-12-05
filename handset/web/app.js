@@ -9,6 +9,8 @@ const showScreen = document.querySelector("#show-screen");
 const screenView = document.querySelector("#screen-view");
 const phoneShell = document.querySelector("#phone-shell");
 const placeholderHint = document.querySelector("#placeholder-hint");
+const placeholderTitle = document.querySelector("#placeholder-title");
+const placeholderAction = document.querySelector("#placeholder-action");
 const pillConnection = document.querySelector("#pill-connection");
 const pillDevice = document.querySelector("#pill-device");
 const toggleGuide = document.querySelector("#toggle-guide");
@@ -58,7 +60,7 @@ function setTransport(value, reload = true) {
 
 function renderWifi() {
   const ready = selectedUdid ? wifiPaired.includes(selectedUdid) : wifiPaired.length > 0;
-  wifiState.textContent = ready ? "✓ Wi‑Fi ready" : "Wi‑Fi not set up";
+  wifiState.textContent = ready ? "✓ Wi‑Fi paired" : "Wi‑Fi not set up";
   wifiState.classList.toggle("ok", ready);
   wifiPair.hidden = ready;
   wifiPair.disabled = !usbConnected;
@@ -84,15 +86,21 @@ async function setUpWifi() {
 
 refresh.addEventListener("click", () => load());
 showScreen.addEventListener("click", () => showPhone());
+placeholderAction.addEventListener("click", (event) => {
+  event.stopPropagation();
+  if (placeholderAction.dataset.mode === "start") showPhone();
+  else document.querySelector("#connection-entry")?.click();
+});
 restartScreen.addEventListener("click", () => restartMirror());
 wireRemoteControls();
 
-toggleGuide.addEventListener("click", () => {
+function toggleRunGuide() {
   const open = runGuide.hidden;
   runGuide.hidden = !open;
   toggleGuide.setAttribute("aria-expanded", String(open));
   if (open) runGuide.scrollIntoView({ behavior: "smooth", block: "start" });
-});
+}
+toggleGuide.addEventListener("click", toggleRunGuide);
 
 async function load() {
   refresh.disabled = true;
@@ -109,6 +117,13 @@ async function load() {
     renderPills(state);
   } catch (error) {
     setPill(pillConnection, "Offline", "bad");
+    workspace.dataset.visualState = "error";
+    document.querySelector("#connection-entry")?.setAttribute("data-state", "error");
+    updateIslandLabel();
+    placeholderTitle.textContent = "Connection unavailable";
+    placeholderHint.textContent = error.message;
+    placeholderAction.textContent = "Connection options";
+    placeholderAction.dataset.mode = "connect";
     statusNote.textContent = error.message;
     statusNote.className = "warn";
   } finally {
@@ -120,32 +135,58 @@ function renderPills(state) {
   const driver = state.driver || {};
   const connected = (state.devices || []).length > 0;
   const overWifi = transport === "wifi" && wifiPaired.length > 0;
+  const phase = state.screen?.phase;
+  const screenError = state.screen?.error || "";
+  const noDeviceReminder = /^Connect the iPhone first(?:[.,]|$)/.test(screenError);
+  const error = state.error || (noDeviceReminder ? "" : screenError);
+  const setupRequired = !driver.ready || state.developerMode === false;
+  const ready = (connected || overWifi) && !setupRequired && !error;
+  showScreen.disabled = !(connected || overWifi) || setupRequired || phase === "starting" || phase === "running";
+  const visualState = phase === "running" ? "live" : error ? "error" : phase === "starting" ? "connecting" : setupRequired ? "setup" : ready ? "ready" : "disconnected";
+  workspace.dataset.visualState = visualState;
+  screenNote.hidden = noDeviceReminder && phase !== "running";
+  document.querySelector("#connection-entry")?.setAttribute("data-state", visualState);
+  if (phase !== "running") {
+    placeholderTitle.textContent = visualState === "connecting" ? "Connecting…" : visualState === "error" ? "Connection needs attention" : visualState === "setup" ? "Finish setup" : ready ? "Ready to mirror" : "Your iPhone awaits.";
+    placeholderHint.textContent = visualState === "connecting" ? (state.screen?.note || "Keep your iPhone unlocked.") : error || (ready ? "Your device is ready to show on this screen." : !driver.ready ? "Apple Devices is needed to connect." : state.developerMode === false ? "Turn on Developer Mode on your iPhone." : overWifi ? "Choose Wi‑Fi to begin." : "Mirror your screen here over USB or Wi‑Fi.");
+    placeholderAction.textContent = ready ? "Start mirroring" : visualState === "error" || visualState === "setup" ? "Connection options" : "Connect iPhone";
+    placeholderAction.dataset.mode = ready ? "start" : "connect";
+    placeholderAction.disabled = visualState === "connecting";
+    placeholderAction.hidden = visualState === "connecting";
+  }
   if (state.screen?.phase === "running") {
     setPill(pillConnection, state.screen.transport === "wifi" ? "Mirroring · Wi‑Fi" : "Mirroring", "ok");
-  } else if (overWifi) {
-    setPill(pillConnection, "Wi‑Fi ready", "ok");
-  } else if (state.error) {
-    setPill(pillConnection, "Error", "bad");
+  } else if (error) {
+    setPill(pillConnection, "Connection issue", "bad");
+  } else if (phase === "starting") {
+    setPill(pillConnection, "Connecting…", "warn");
   } else if (!driver.ready) {
-    setPill(pillConnection, "Install Apple Devices", "warn");
-  } else if (!connected) {
-    setPill(pillConnection, "Plug in iPhone", "warn");
+    setPill(pillConnection, "Setup required", "warn");
   } else if (state.developerMode === false) {
     setPill(pillConnection, "Developer Mode off", "warn");
-  } else if (state.screen?.phase === "running") {
-    setPill(pillConnection, "Mirroring", "ok");
+  } else if (overWifi) {
+    setPill(pillConnection, "Wi‑Fi paired", "ok");
+  } else if (!connected) {
+    setPill(pillConnection, "Not connected", "");
   } else {
-    setPill(pillConnection, "Ready", "ok");
+    setPill(pillConnection, "Ready to mirror", "ok");
   }
 
   if (!connected) {
-    pillDevice.hidden = !overWifi;
+    pillDevice.hidden = true;
     pillDevice.textContent = "Wi‑Fi";
+    updateIslandLabel();
     return;
   }
   pillDevice.hidden = false;
   const count = state.devices.length;
   pillDevice.textContent = count === 1 ? "1 device · USB" : `${count} devices`;
+  updateIslandLabel();
+}
+
+function updateIslandLabel() {
+  const entry = document.querySelector("#connection-entry");
+  if (entry) entry.setAttribute("aria-label", `${pillConnection.textContent}${pillDevice.hidden ? "" : `, ${pillDevice.textContent}`}. Open connection settings`);
 }
 
 function setPill(el, text, tone) {
@@ -165,7 +206,6 @@ function renderStatus(state) {
   if (state.developerMode === false) {
     statusNote.textContent =
       "Turn on Developer Mode on the iPhone (Settings → Privacy & Security), restart, then mirror again.";
-    placeholderHint.textContent = "Developer Mode must be on before mirroring works.";
     return;
   }
   statusNote.textContent =
@@ -176,9 +216,6 @@ function renderStatus(state) {
   if (!connected && (state.wifi?.paired || []).length) {
     statusNote.textContent = "No cable. Choose Wi‑Fi, keep the iPhone unlocked on the same network, and press Start mirroring.";
     statusNote.className = "";
-    placeholderHint.textContent = "No cable needed — choose Wi‑Fi and press Start mirroring.";
-  } else if (!connected) {
-    placeholderHint.textContent = "Connect your iPhone with a data cable, unlock it, and tap Trust.";
   }
 }
 
@@ -228,9 +265,11 @@ async function openDevice(udid) {
   try {
     const device = await getJson(`/api/devices/${encodeURIComponent(udid)}`);
     renderDetail(device);
+    window.PaneDock?.layout();
     if (device.info?.DeviceName) {
       pillDevice.hidden = false;
       pillDevice.textContent = device.info.DeviceName;
+      updateIslandLabel();
     }
   } catch (error) {
     detail.textContent = error.message;
@@ -383,8 +422,25 @@ function mirrorMessage(cmd, extra = {}) {
 window.addEventListener("message", (e) => {
   if (e.origin !== window.location.origin) return;
   if (e.data?.source !== "handset-mirror") return;
-  phoneShell.classList.toggle("is-landscape", Boolean(e.data.landscape));
+  if ("landscape" in e.data) {
+    phoneShell.classList.toggle("is-landscape", Boolean(e.data.landscape));
+    window.PaneDock?.layout();
+  }
+  if ("recording" in e.data) {
+    window.PaneDock?.setRecording(Boolean(e.data.recording));
+  }
+  if (typeof e.data.note === "string") showToolNote(e.data.note);
 });
+
+let toolNoteTimer = 0;
+function showToolNote(text) {
+  const note = document.querySelector("#tool-note");
+  if (!note) return;
+  clearTimeout(toolNoteTimer);
+  note.hidden = !text;
+  note.textContent = text || "";
+  if (text) toolNoteTimer = setTimeout(() => { note.hidden = true; }, 5000);
+}
 
 function reloadMirrorIframe() {
   if (screenView.hidden) return;
@@ -502,6 +558,7 @@ function setKeyboard(on) {
   kbToggle.textContent = `⌨ Keyboard → iPhone: ${on ? "On" : "Off"}`;
   kbToggle.classList.toggle("is-on", on);
   if (!on) keyboard.releaseAll();
+  window.PaneDock?.refresh();
 }
 
 const keyboard = window.HandsetKeys.attach({
@@ -531,11 +588,12 @@ function setCompact(enable) {
     toggleCompact.title = on ? "Return to full layout" : "Compact window layout";
   }
   if (compactBtn) {
-    compactBtn.textContent = on ? "Expanded layout" : "Compact window";
+    compactBtn.textContent = on ? "Expanded" : "Compact";
   }
   if (compactBar) compactBar.hidden = !on;
   const size = on ? COMPACT_SIZE : STANDARD_SIZE;
   postWindow("resize", size);
+  window.PaneDock?.layout();
 }
 
 async function refreshAirPlayUi() {
@@ -544,6 +602,7 @@ async function refreshAirPlayUi() {
   if (!btn) return;
   try {
     const data = await getJson("/api/airplay/status");
+    window.PaneDock?.setAudio(Boolean(data.connected));
     btn.classList.toggle("is-connected", Boolean(data.connected));
     btn.classList.toggle("is-unavailable", !data.available);
     if (!data.available) {
@@ -566,7 +625,6 @@ async function refreshAirPlayUi() {
 function wireRemoteControls() {
   const toggleCompact = () => setCompact(!document.body.classList.contains("is-compact"));
   document.querySelector("#toggle-compact")?.addEventListener("click", toggleCompact);
-  document.querySelector("#compact-btn")?.addEventListener("click", toggleCompact);
   document.querySelector("#compact-close")?.addEventListener("click", () => setCompact(false));
   document.querySelector("#compact-min")?.addEventListener("click", () => postWindow("minimize"));
   document.querySelector("#compact-expand")?.addEventListener("click", toggleFullscreen);
@@ -580,7 +638,6 @@ function wireRemoteControls() {
     if (audioPopup) audioPopup.hidden = false;
   };
   document.querySelector("#compact-audio")?.addEventListener("click", openAudio);
-  document.querySelector("#open-audio")?.addEventListener("click", openAudio);
   const closeAudio = () => {
     if (audioPopup) audioPopup.hidden = true;
   };
@@ -603,36 +660,43 @@ function wireRemoteControls() {
   };
   startDrag(document.querySelector(".bar-drag"));
 
-  kbToggle.addEventListener("click", () => setKeyboard(!window.handsetKeyboardOn));
   setKeyboard(true);
   // A focused button would swallow Space and Enter instead of typing them.
   document.addEventListener("pointerup", (e) => {
     const btn = e.target.closest?.("button");
     if (btn) btn.blur();
   });
-  document.querySelectorAll("[data-gesture]").forEach((btn) => {
-    btn.addEventListener("click", () => gesture(btn.dataset.gesture));
-  });
-  document.querySelector("#fullscreen")?.addEventListener("click", toggleFullscreen);
   document.querySelector("#fs-exit")?.addEventListener("click", toggleFullscreen);
   document.addEventListener("fullscreenchange", () => {
     const btn = document.querySelector("#fullscreen");
-    if (btn) btn.textContent = document.fullscreenElement ? "Exit full screen" : "⛶ Full screen";
+    if (btn) btn.textContent = document.fullscreenElement ? "Exit" : "Full screen";
   });
-  document.querySelectorAll("[data-btn]").forEach((btn) => {
+  document.querySelectorAll(".iphone-key[data-btn]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const name = btn.dataset.btn;
       if (name) mirrorPost("/button", { name, state: "press" });
     });
   });
-  document.querySelectorAll("[data-swipe]").forEach((btn) => {
-    btn.addEventListener("click", () => swipe(btn.dataset.swipe));
-  });
-  document.querySelector("#zoom-in")?.addEventListener("click", () => mirrorMessage("zoom-in"));
-  document.querySelector("#zoom-out")?.addEventListener("click", () => mirrorMessage("zoom-out"));
-  document.querySelector("#zoom-reset")?.addEventListener("click", () => mirrorMessage("zoom-reset"));
-  document.querySelector("#rotate-cw")?.addEventListener("click", () => mirrorMessage("rotate", { deg: 90 }));
-  document.querySelector("#rotate-ccw")?.addEventListener("click", () => mirrorMessage("rotate", { deg: -90 }));
+}
+
+window.PaneActions = {
+  gesture, swipe, mirrorMessage, mirrorPost, syncClipboard, setKeyboard,
+  toggleFullscreen, setCompact, load, showPhone, restartMirror,
+  refreshAirPlayUi, postWindow, toggleRunGuide,
+};
+
+async function syncClipboard(direction) {
+  showToolNote("");
+  try {
+    const body = await postJson("/api/clipboard", { direction });
+    if (!body.ok) {
+      showToolNote(body.error || "Clipboard failed.");
+      return;
+    }
+    showToolNote(direction === "to-device" ? "Copied to the iPhone." : "Copied to Windows.");
+  } catch (error) {
+    showToolNote(error.message || "Clipboard failed.");
+  }
 }
 
 load();

@@ -9,9 +9,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
+from handset.clipboard import clipboard_from_device, clipboard_to_device
 from handset.device import read_handset, snapshot
 from handset.mux import MuxError
-from handset.airplay import airplay_status
+from handset.airplay import airplay_status, start_airplay_receiver
 from handset.screen import restart_screen, screen_status, start_screen
 from handset.wifi import pair_for_wifi, wifi_discovery_snapshot, wifi_paired_udids
 from handset.window import ALLOWED_ACTIONS, window_action
@@ -90,6 +91,17 @@ class Handler(BaseHTTPRequestHandler):
         udid = payload.get("udid") if isinstance(payload.get("udid"), str) else None
         if path == "/api/screen/restart":
             self._json(restart_screen(udid))
+            return
+        if path == "/api/clipboard":
+            direction = payload.get("direction")
+            if direction == "from-device":
+                self._json(clipboard_from_device())
+                return
+            if direction == "to-device":
+                text = payload.get("text") if isinstance(payload.get("text"), str) else None
+                self._json(clipboard_to_device(text))
+                return
+            self._json({"ok": False, "error": "Unknown clipboard direction."}, status=400)
             return
         if path == "/api/wifi/pair":
             if not udid:
@@ -230,6 +242,7 @@ class Handler(BaseHTTPRequestHandler):
             ".css": "text/css; charset=utf-8",
             ".js": "text/javascript; charset=utf-8",
             ".svg": "image/svg+xml",
+            ".png": "image/png",
         }.get(target.suffix, "application/octet-stream")
         body = target.read_bytes()
         self.send_response(200)
@@ -247,6 +260,7 @@ class SingleServer(ThreadingHTTPServer):
 
 def main() -> None:
     server = SingleServer((HOST, PORT), Handler)
+    start_airplay_receiver()
     print(f"Handset listening on http://{HOST}:{PORT}", flush=True)
     server.serve_forever()
 

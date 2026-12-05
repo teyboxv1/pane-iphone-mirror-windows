@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 1.4.0 — 2026-12-05
+
+### Interface
+
+- Redesign Pane with a graphite and midnight workspace, device-focused ambient light, a connection island, and a new glossy blue Pane logo.
+- Add a floating toolbar beside or below the device, with drag-and-drop customization, saved tool order, compact controls, and consistent popovers.
+- Clarify disconnected, setup, connecting, mirroring, and error states. The connection panel only offers Start mirroring when a device or paired Wi-Fi transport is available.
+
+### Mirroring and tools
+
+- Pane Audio stays in the tray and starts again if its window is closed.
+- Save a PNG screenshot or a WebM recording of the live picture.
+- Copy text between the Windows clipboard and the iPhone pasteboard while mirroring.
+- The build signs `Pane.exe` when `PANE_SIGN_THUMBPRINT` is set to a code-signing certificate. Without that certificate the file stays unsigned, and SmartScreen still warns.
 - Decode the full HEVC frame on Windows using the encoded dimensions, and map clicks and drags to the device's touch surface after iPad rotation.
 - Use a tablet-shaped frame without an iPhone notch when mirroring an iPad.
 
