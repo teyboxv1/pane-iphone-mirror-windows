@@ -6,14 +6,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Mirror and control your iPhone screen on Windows over USB.">
   <title>Pane — your iPhone on Windows</title>
-  <link rel="icon" type="image/svg+xml" href="/logo.svg">
+  <link rel="icon" type="image/png" href="/logo.png">
   <link rel="stylesheet" href="/app.css">
 </head>
 <body>
   <div class="app">
     <header class="bar bar-drag">
       <div class="brand">
-        <img class="brand-mark" src="/logo.svg" alt="" aria-hidden="true">
+        <img class="brand-mark" src="/logo.png" alt="" aria-hidden="true">
         <div>
           <p class="brand-name">Pane</p>
           <p class="brand-tag">Your iPhone, on Windows</p>
@@ -24,12 +24,13 @@
         <button type="button" class="ghost" id="open-audio" title="AirPlay audio to PC">Audio</button>
         <button type="button" class="ghost" id="toggle-guide" aria-expanded="false" aria-controls="run-guide">How to run</button>
         <button type="button" class="ghost" id="refresh" title="Refresh connection">Refresh</button>
-        <button type="button" class="ghost ghost-icon" id="win-min" title="Minimize window">−</button>
-        <button type="button" class="ghost ghost-icon" id="win-close" title="Close window">✕</button>
+        <button type="button" class="ghost ghost-icon" id="win-min" title="Minimize window" aria-label="Minimize window"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M4 10h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+        <button type="button" class="ghost ghost-icon" id="win-close" title="Close window" aria-label="Close window"><svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
       </nav>
     </header>
 
-    <main class="workspace" id="workspace">
+    <main class="workspace" id="workspace" data-visual-state="disconnected">
+      <div class="workspace-atmosphere" aria-hidden="true"></div>
       <div class="mirror-split">
         <section class="mirror-pane" aria-label="iPhone screen">
           <div class="compact-bar bar-drag" id="compact-bar" hidden>
@@ -79,8 +80,9 @@
                         <circle cx="24" cy="38" r="2" fill="currentColor"/>
                       </svg>
                     </div>
-                    <p class="placeholder-title">Ready to mirror</p>
-                    <p class="placeholder-hint" id="placeholder-hint">Connect your iPhone, then press Start mirroring.</p>
+                    <p class="placeholder-title" id="placeholder-title">Your iPhone awaits.</p>
+                    <p class="placeholder-hint" id="placeholder-hint">Mirror your screen here over USB or Wi‑Fi.</p>
+                    <button type="button" class="placeholder-action" id="placeholder-action">Connect iPhone</button>
                   </div>
                   <iframe id="screen-view" class="screen-frame" title="iPhone screen" hidden src="about:blank"></iframe>
                   <div class="iphone-notch" aria-hidden="true"><span class="notch-cam"></span></div>
@@ -126,25 +128,34 @@
               <button type="button" class="ctl ctl-sm" data-btn="siri">Siri</button>
               <button type="button" class="ctl ctl-sm" data-btn="lock">Lock</button>
               <button type="button" class="ctl ctl-sm" data-btn="mute">Mute</button>
-            </div>
-            <div class="control-row control-row-2">
               <button type="button" class="ctl ctl-sm" data-btn="volume-up">Vol +</button>
               <button type="button" class="ctl ctl-sm" data-btn="volume-down">Vol −</button>
             </div>
 
             <div class="view-tools">
               <span class="view-label">View</span>
-              <div class="zoom-cluster">
-                <button type="button" class="ctl ctl-icon" id="zoom-out" title="Zoom out">−</button>
-                <button type="button" class="ctl ctl-icon" id="zoom-reset" title="Fit">100%</button>
-                <button type="button" class="ctl ctl-icon" id="zoom-in" title="Zoom in">+</button>
+              <div class="tool-bar">
+                <div class="zoom-cluster">
+                  <button type="button" class="ctl ctl-icon" id="zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
+                  <button type="button" class="ctl ctl-icon" id="zoom-reset" title="Fit view">Fit</button>
+                  <button type="button" class="ctl ctl-icon" id="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
+                </div>
+                <div class="rotate-cluster">
+                  <button type="button" class="ctl ctl-icon" id="rotate-ccw" title="Rotate counter-clockwise" aria-label="Rotate counter-clockwise">↺</button>
+                  <button type="button" class="ctl ctl-icon" id="rotate-cw" title="Rotate clockwise" aria-label="Rotate clockwise">↻</button>
+                </div>
               </div>
-              <div class="rotate-cluster">
-                <button type="button" class="ctl ctl-icon" id="rotate-ccw" title="Rotate counter-clockwise">↺</button>
-                <button type="button" class="ctl ctl-icon" id="rotate-cw" title="Rotate clockwise">↻</button>
+              <div class="tool-pair">
+                <button type="button" class="ctl" id="compact-btn" title="Compact window layout">Compact</button>
+                <button type="button" class="ctl" id="fullscreen" title="Full screen touch view (Esc to exit)">Full screen</button>
               </div>
-              <button type="button" class="ctl ctl-full" id="compact-btn" title="Compact window layout">Compact window</button>
-              <button type="button" class="ctl ctl-full" id="fullscreen" title="Full screen touch view (Esc to exit)">⛶ Full screen</button>
+              <div class="tool-grid">
+                <button type="button" class="ctl" id="shot-btn" title="Save a PNG of the current picture">Screenshot</button>
+                <button type="button" class="ctl" id="record-btn" title="Save a WebM clip of the picture">Record</button>
+                <button type="button" class="ctl" id="clip-to" title="Copy Windows text onto the iPhone">To iPhone</button>
+                <button type="button" class="ctl" id="clip-from" title="Copy iPhone text onto Windows">From iPhone</button>
+              </div>
+              <p class="control-hint" id="tool-note" role="status" aria-live="polite" hidden></p>
             </div>
           </section>
 
@@ -218,5 +229,6 @@ pip install pymobiledevice3</code></pre>
   </div>
   <script src="/keys.js"></script>
   <script src="/app.js"></script>
+  <script src="/dock.js"></script>
 </body>
 </html>

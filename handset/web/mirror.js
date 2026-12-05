@@ -251,8 +251,68 @@ window.addEventListener("message", (e) => {
     setZoom(1);
   } else if (d.cmd === "reload") {
     beginRun();
+  } else if (d.cmd === "screenshot") {
+    savePicture();
+  } else if (d.cmd === "record") {
+    toggleRecording();
   }
 });
+
+function tellParent(extra) {
+  if (window.parent === window) return;
+  window.parent.postMessage({ source: "handset-mirror", ...extra }, window.location.origin);
+}
+
+function savePicture() {
+  if (!canvas.width || !lastFrame) {
+    tellParent({ note: "No picture to save yet." });
+    return;
+  }
+  const link = document.createElement("a");
+  link.href = canvas.toDataURL("image/png");
+  link.download = `pane-${Date.now()}.png`;
+  link.click();
+  tellParent({ note: "Screenshot saved." });
+}
+
+let recorder = null;
+
+function toggleRecording() {
+  if (recorder && recorder.state === "recording") {
+    recorder.stop();
+    return;
+  }
+  if (!canvas.width || typeof canvas.captureStream !== "function" || typeof MediaRecorder === "undefined") {
+    tellParent({ note: "This browser cannot record the picture." });
+    return;
+  }
+  const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
+    ? "video/webm;codecs=vp9"
+    : "video/webm";
+  let next;
+  try {
+    next = new MediaRecorder(canvas.captureStream(30), { mimeType: mime });
+  } catch (_) {
+    tellParent({ note: "This browser cannot record the picture." });
+    return;
+  }
+  const chunks = [];
+  next.ondataavailable = (event) => {
+    if (event.data && event.data.size) chunks.push(event.data);
+  };
+  next.onstop = () => {
+    recorder = null;
+    tellParent({ recording: false, note: "Recording saved." });
+    const blob = new Blob(chunks, { type: "video/webm" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `pane-${Date.now()}.webm`;
+    link.click();
+  };
+  recorder = next;
+  next.start();
+  tellParent({ recording: true, note: "Recording. Press Stop to save the clip." });
+}
 
 async function fetchCodecWithRetry() {
   const delays = [200, 500, 1000, 2000, 3000, 4000];

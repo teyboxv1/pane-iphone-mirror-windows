@@ -15,8 +15,9 @@ os.environ["PYTHONPATH"] = os.pathsep.join(filter(None, [str(SHIMS), os.environ.
 
 datas = [(str(ROOT / "handset" / "web"), "handset/web")]
 _bin_dir = ROOT / "handset" / "bin"
-if _bin_dir.is_dir():
-    datas.append((str(_bin_dir), "handset/bin"))
+_notice = _bin_dir / "NOTICE.txt"
+if _notice.is_file():
+    datas.append((str(_notice), "handset/bin"))
 # Licence and notice files travel inside the exe (GPLv3 sections 4-6, MIT/BSD/Apache
 # notice conditions). build.ps1 collects third-party texts into build\notices first.
 for _notice in ("LICENSE", "COPYRIGHT.md", "THIRD_PARTY_LICENSES.md"):

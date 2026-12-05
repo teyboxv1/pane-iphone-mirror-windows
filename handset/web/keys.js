@@ -30,6 +30,11 @@
     return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
   }
 
+  function isAppControl(el) {
+    return !!document.querySelector("#pane-dock.is-editing") ||
+      !!el?.closest?.("button, a, summary, [role='menu'], [role='dialog'], [role='radio'], [data-pane-ui]");
+  }
+
   function attach({ post, enabled }) {
     const pressed = new Set();
     let chain = Promise.resolve();
@@ -47,7 +52,7 @@
     window.addEventListener(
       "keydown",
       (e) => {
-        if (!enabled() || isTextField(e.target)) return;
+        if (!enabled() || isTextField(e.target) || isAppControl(e.target)) return;
         const shortcut = e.ctrlKey || e.metaKey;
         if (shortcut && !CMD_KEYS.has(e.code)) return;
         const usage = CODE_TO_HID[e.code];

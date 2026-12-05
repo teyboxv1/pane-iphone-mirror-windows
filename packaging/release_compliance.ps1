@@ -2,7 +2,7 @@
 # Prepares the GPL compliance files for one Pane.exe release. Run from a clean checkout
 # of the release tag, in the environment that builds Pane.exe. See COMPLIANCE.md.
 #
-#   powershell -ExecutionPolicy Bypass -File packaging\release_compliance.ps1 -Version 1.0.3
+#   powershell -ExecutionPolicy Bypass -File packaging\release_compliance.ps1 -Version 1.4.0
 #
 # Writes dist\release-<version>\ with Pane.exe, the source zips, licences, SBOM and
 # SHA256SUMS.txt. It uploads nothing; the gh command to upload is printed at the end.
@@ -46,9 +46,9 @@ Copy-Item "$root\dist\Pane.exe" "$out\Pane.exe"
 Invoke-Checked "git archive" { git archive --format=zip --prefix="pane-$Version/" -o "$out\Pane-$Version-source.zip" $tag }
 
 # 5. Source for the copyleft third-party packages bundled in the exe.
-$tps = "$root\build\third-party-source"
-if (Test-Path $tps) { Remove-Item -Recurse -Force $tps }
+$tps = "$root\build\third-party-source-$Version"
 Invoke-Checked "Third-party source download" { python tools\license_check.py sources --out $tps }
+Invoke-Checked "PyAV FFmpeg source download" { python tools\pyav_ffmpeg_sources.py --out $tps }
 Compress-Archive -Path "$tps\*" -DestinationPath "$out\Pane-$Version-third-party-source.zip"
 
 # 6. Licence texts, SBOM.
@@ -63,6 +63,6 @@ Get-ChildItem $out -File | Where-Object Name -ne "SHA256SUMS.txt" | Sort-Object 
 
 Write-Host ""
 Write-Host "Release files are in $out"
-Write-Host "Read $tps\SOURCE-MANIFEST.txt and add any source marked NO SDIST, and the FFmpeg source, before uploading."
+Write-Host "Read $tps\SOURCE-MANIFEST.txt and resolve any source marked NO SDIST before uploading."
 Write-Host "Then upload with:"
 Write-Host "  gh release upload $tag `"$out\*`""

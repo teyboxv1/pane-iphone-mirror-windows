@@ -198,8 +198,14 @@ async def _stream(rsd, udid: str, ScreenStreamServer) -> None:
             )
 
     server._eager_stream_start = _eager_video_only
+    from handset.clipboard import bind_tunnel
+
+    bind_tunnel(asyncio.get_running_loop(), rsd)
     _set(phase="running", udid=udid, url=VIEW_URL, error=None, note=None)
-    await server.serve()
+    try:
+        await server.serve()
+    finally:
+        bind_tunnel(None, None)
 
 
 def _usb_udids() -> list[str]:

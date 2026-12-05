@@ -5,8 +5,11 @@ from __future__ import annotations
 import asyncio
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
+from handset import airplay
 from handset.airplay import airplay_status
+from handset.clipboard import clipboard_from_device
 from handset.screen import _parse_ios_major
 from handset.wifi import _skip_adapter
 from handset.window import ALLOWED_ACTIONS, window_action
@@ -63,11 +66,23 @@ class BonjourForwardTests(unittest.IsolatedAsyncioTestCase):
 
 class AirplayTests(unittest.TestCase):
     def test_status_without_binary(self) -> None:
-        status = airplay_status()
+        with (
+            patch.object(airplay, "_find_shairport_bin", return_value=None),
+            patch.object(airplay, "_running_pid", return_value=None),
+        ):
+            status = airplay_status()
         self.assertIn("available", status)
         self.assertIn("connected", status)
         self.assertFalse(status["available"])
         self.assertFalse(status["connected"])
+
+    def test_stop_blocks_a_new_receiver(self) -> None:
+        airplay._STOP.set()
+        try:
+            with patch.object(airplay.subprocess, "Popen", side_effect=AssertionError("launched")):
+                self.assertFalse(airplay._launch())
+        finally:
+            airplay._STOP.clear()
 
 
 class WindowActionTests(unittest.TestCase):
@@ -77,6 +92,13 @@ class WindowActionTests(unittest.TestCase):
     def test_allowed_set(self) -> None:
         self.assertIn("resize", ALLOWED_ACTIONS)
         self.assertNotIn("maximize", ALLOWED_ACTIONS)
+
+
+class ClipboardTests(unittest.TestCase):
+    def test_from_device_without_mirror(self) -> None:
+        result = clipboard_from_device()
+        self.assertFalse(result["ok"])
+        self.assertIn("mirroring", result["error"].lower())
 
 
 if __name__ == "__main__":

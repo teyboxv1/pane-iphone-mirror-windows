@@ -1,6 +1,6 @@
 # Pane name and logo
 
-This policy covers the name "Pane" and the Pane logo (`handset/web/logo.svg`,
+This policy covers the name "Pane" and the Pane logo (`handset/web/logo.png`,
 `packaging/pane.ico`, `packaging/logo-256.png`) when they are used to identify this
 project's software.
 

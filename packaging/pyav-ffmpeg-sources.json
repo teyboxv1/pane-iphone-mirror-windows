@@ -1,0 +1,97 @@
+{
+  "pyav": "19.0.2",
+  "pyav_ffmpeg_tag": "9.0.2-1",
+  "platform": "windows-x86_64",
+  "packages": [
+    {
+      "name": "ffmpeg",
+      "url": "https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz",
+      "sha256": "8c3850283eb25fa026482078a04051e0be17347b09ef81a0849bec15a96e002e",
+      "filename": "ffmpeg-ffmpeg-9.0.2.tar.xz"
+    },
+    {
+      "name": "lamer",
+      "url": "https://github.com/basswood-io/lamer/archive/refs/tags/v3.101.0.tar.gz",
+      "sha256": "506d8a6e855f59151a5407d848557f9ac10acad6ff61718c7b0b3441221bfe72",
+      "filename": "lamer-lamer-3.101.0.tar.gz"
+    },
+    {
+      "name": "opus",
+      "url": "https://github.com/xiph/opus/archive/refs/tags/v1.6.1.tar.gz",
+      "sha256": "bf0b97ec7a65890b8db90ef94c4d6c18de12584c3085031953a10986f5917745",
+      "filename": "opus-opus-1.6.1.tar.gz"
+    },
+    {
+      "name": "dav1d",
+      "url": "https://code.videolan.org/videolan/dav1d/-/archive/1.5.4/dav1d-1.5.4.tar.bz2",
+      "sha256": "2abfb0c89212e6e4733a54e0ae509ec00a5b845a6360946f918806e14aedb011",
+      "filename": "dav1d-dav1d-1.5.4.tar.bz2"
+    },
+    {
+      "name": "libsvtav1",
+      "url": "https://gitlab.com/AOMediaCodec/SVT-AV1/-/archive/v4.2.0/SVT-AV1-v4.2.0.tar.bz2",
+      "sha256": "512f2ea5649e3e76c2dddcc25c2556fb67a9582baaab207c9c96161c94659dad",
+      "filename": "libsvtav1-SVT-AV1-v4.2.0.tar.bz2"
+    },
+    {
+      "name": "vpx",
+      "url": "https://github.com/webmproject/libvpx/archive/refs/tags/v1.17.0.tar.gz",
+      "sha256": "1020f184046187baa2985dbde38e0691f49c44088bca7a1842b0236c6081dc0a",
+      "filename": "vpx-vpx-1.17.0.tar.gz"
+    },
+    {
+      "name": "png",
+      "url": "https://downloads.sourceforge.net/project/libpng/libpng16/1.6.58/libpng-1.6.58.tar.xz",
+      "sha256": "28eb403f51f0f7405249132cecfe82ea5c0ef97f1b32c5a65828814ae0d34775",
+      "filename": "png-libpng-1.6.58.tar.xz"
+    },
+    {
+      "name": "webp",
+      "url": "https://github.com/webmproject/libwebp/archive/refs/tags/v1.6.0.tar.gz",
+      "sha256": "93a852c2b3efafee3723efd4636de855b46f9fe1efddd607e1f42f60fc8f2136",
+      "filename": "webp-webp-1.6.0.tar.gz"
+    },
+    {
+      "name": "libvmaf",
+      "url": "https://github.com/Netflix/vmaf/archive/refs/tags/v3.2.1.tar.gz",
+      "sha256": "5df7386911bc15fd1ca783132528748d219768ae4fc5f8e0b61184f041648092",
+      "filename": "libvmaf-vmaf-3.2.1.tar.gz"
+    },
+    {
+      "name": "x264",
+      "url": "https://code.videolan.org/videolan/x264/-/archive/b35605ace3ddf7c1a5d67a2eb553f034aef41d55/x264-b35605ace3ddf7c1a5d67a2eb553f034aef41d55.tar.bz2",
+      "sha256": "6eeb82934e69fd51e043bd8c5b0d152839638d1ce7aa4eea65a3fedcf83ff224",
+      "filename": "x264-x264-b35605ace3ddf7c1a5d67a2eb553f034aef41d55.tar.bz2"
+    },
+    {
+      "name": "x265",
+      "url": "https://github.com/Multicorewareinc/x265/releases/download/4.3/x265_4.3.tar.gz",
+      "sha256": "83c53e4c8bbb8f1e33ed59e10a7d621d1d7801ca853910c3eb41f038b8ffb121",
+      "filename": "x265-x265_4.3.tar.gz"
+    },
+    {
+      "name": "nv-codec-headers",
+      "url": "https://github.com/FFmpeg/nv-codec-headers/archive/refs/tags/n13.0.19.0.tar.gz",
+      "sha256": "86d15d1a7c0ac73a0eafdfc57bebfeba7da8264595bf531cf4d8db1c22940116",
+      "filename": "nv-codec-headers-n13.0.19.0.tar.gz"
+    },
+    {
+      "name": "amf-headers",
+      "url": "https://github.com/GPUOpen-LibrariesAndSDKs/AMF/releases/download/v1.5.2/AMF-headers-v1.5.2.tar.gz",
+      "sha256": "d3c12eb324edf05e214608b6a395a51dd95770ed9d45520185d6c3a206811c99",
+      "filename": "amf-headers-AMF-headers-v1.5.2.tar.gz"
+    },
+    {
+      "name": "libvpl",
+      "url": "https://github.com/intel/libvpl/archive/refs/tags/v2.16.0.tar.gz",
+      "sha256": "d60931937426130ddad9f1975c010543f0da99e67edb1c6070656b7947f633b6",
+      "filename": "libvpl-v2.16.0.tar.gz"
+    },
+    {
+      "name": "pyav-ffmpeg-build-scripts",
+      "url": "https://github.com/PyAV-Org/pyav-ffmpeg/archive/refs/tags/9.0.2-1.tar.gz",
+      "sha256": "f1d1cce5b20eba71675c1c5efdd90105f79223d40abcad2cd12a0735a0379c2e",
+      "filename": "pyav-ffmpeg-9.0.2-1.tar.gz"
+    }
+  ]
+}
