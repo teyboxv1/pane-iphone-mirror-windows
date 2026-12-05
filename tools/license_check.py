@@ -352,9 +352,9 @@ def cmd_sources(args: argparse.Namespace) -> int:
             manifest.append(f"{pin}  ({expr})  NO SDIST ON PyPI - add the tagged upstream source by hand: {'; '.join(urls)}")
     manifest += [
         "",
-        "# Native components that must be added by hand (see COMPLIANCE.md)",
-        "FFmpeg, libx264, libx265 and the other av.libs DLLs from the PyAV wheel: source for the exact build",
-        "  PyAV uses (scripts/ffmpeg-*.json in the PyAV repository at the av tag in the lock).",
+        "# Native PyAV FFmpeg sources (see COMPLIANCE.md)",
+        "Run tools/pyav_ffmpeg_sources.py to add the pinned FFmpeg, codec and build-script archives",
+        "  to the pyav-ffmpeg subdirectory before publishing the release.",
     ]
     (out / "SOURCE-MANIFEST.txt").write_text("\n".join(manifest) + "\n", encoding="utf-8")
     print(f"Wrote {out / 'SOURCE-MANIFEST.txt'}; {failed} package(s) need source added by hand.")

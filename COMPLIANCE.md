@@ -104,7 +104,7 @@ Before tagging
 Build (clean checkout of the tag)
 [ ] python -m pip install --no-deps -r packaging/requirements-release.txt
 [ ] powershell -ExecutionPolicy Bypass -File packaging\release_compliance.ps1 -Version X.Y.Z
-[ ] Read build\third-party-source\SOURCE-MANIFEST.txt; add any "NO SDIST" source by hand
+[ ] Read build\third-party-source-X.Y.Z\SOURCE-MANIFEST.txt; add any "NO SDIST" source by hand
 [ ] Verify the pinned PyAV FFmpeg source manifest matches the bundled DLLs
 
 Publish

@@ -13,7 +13,7 @@ def fetch(package: dict, out: pathlib.Path) -> None:
     if not target.exists() or hashlib.sha256(target.read_bytes()).hexdigest() != package["sha256"]:
         print(f"Downloading {package['name']} from {package['url']}", flush=True)
         subprocess.run(
-            ["curl.exe", "--fail", "--location", "--silent", "--show-error", "--connect-timeout", "20", "--max-time", "120", "--retry", "1", "--output", str(target), package["url"]],
+            ["curl.exe", "--fail", "--location", "--silent", "--show-error", "--ssl-no-revoke", "--connect-timeout", "30", "--max-time", "300", "--retry", "2", "--output", str(target), package["url"]],
             check=True,
         )
     actual = hashlib.sha256(target.read_bytes()).hexdigest()
@@ -27,7 +27,10 @@ def main() -> None:
     args = parser.parse_args()
     out = pathlib.Path(args.out) / "pyav-ffmpeg"
     out.mkdir(parents=True, exist_ok=True)
-    manifest = json.loads((pathlib.Path(__file__).parent.parent / "packaging" / "pyav-ffmpeg-sources.json").read_text())
+    packaging = pathlib.Path(__file__).parent.parent / "packaging"
+    manifest = json.loads((packaging / "pyav-ffmpeg-sources.json").read_text())
+    if f"av=={manifest['pyav']}" not in (packaging / "requirements-release.txt").read_text().splitlines():
+        raise RuntimeError("PyAV source manifest does not match the release lock")
     with ThreadPoolExecutor(max_workers=4) as pool:
         results = [pool.submit(fetch, package, out) for package in manifest["packages"]]
         errors = [str(error) for result in results if (error := result.exception())]

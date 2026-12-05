@@ -46,8 +46,7 @@ Copy-Item "$root\dist\Pane.exe" "$out\Pane.exe"
 Invoke-Checked "git archive" { git archive --format=zip --prefix="pane-$Version/" -o "$out\Pane-$Version-source.zip" $tag }
 
 # 5. Source for the copyleft third-party packages bundled in the exe.
-$tps = "$root\build\third-party-source"
-if (Test-Path $tps) { Remove-Item -Recurse -Force $tps }
+$tps = "$root\build\third-party-source-$Version"
 Invoke-Checked "Third-party source download" { python tools\license_check.py sources --out $tps }
 Invoke-Checked "PyAV FFmpeg source download" { python tools\pyav_ffmpeg_sources.py --out $tps }
 Compress-Archive -Path "$tps\*" -DestinationPath "$out\Pane-$Version-third-party-source.zip"
