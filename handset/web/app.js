@@ -596,6 +596,14 @@ function setCompact(enable) {
   window.PaneDock?.layout();
 }
 
+// Pane Audio listens on the local network, so it starts only once the user
+// opens its panel; Pane remembers that for later launches.
+async function enableAirPlay() {
+  try {
+    await postJson("/api/airplay/enable", {});
+  } catch (_) {}
+}
+
 async function refreshAirPlayUi() {
   const btn = document.querySelector("#compact-audio");
   const note = document.querySelector("#audio-popup-note");
@@ -606,11 +614,11 @@ async function refreshAirPlayUi() {
     btn.classList.toggle("is-connected", Boolean(data.connected));
     btn.classList.toggle("is-unavailable", !data.available);
     if (!data.available) {
-      btn.title = "AirPlay receiver not installed (add handset/bin/shairport.exe)";
+      btn.title = "AirPlay receiver not installed";
       if (note) {
         note.hidden = false;
         note.textContent =
-          "Pane Audio is not bundled in this build. Place Shairport4w as handset/bin/shairport.exe to enable it.";
+          "Pane Audio is not bundled in this build. Place Shairport4w at %LOCALAPPDATA%\\Pane\\bin\\shairport.exe (or handset/bin/shairport.exe when running from source) to enable it.";
       }
     } else if (data.connected) {
       btn.title = "Audio streaming via Pane Audio";
@@ -634,6 +642,7 @@ function wireRemoteControls() {
   const audioPopup = document.querySelector("#audio-popup");
   const openAudio = async (e) => {
     e?.preventDefault?.();
+    await enableAirPlay();
     await refreshAirPlayUi();
     if (audioPopup) audioPopup.hidden = false;
   };
@@ -682,7 +691,7 @@ function wireRemoteControls() {
 window.PaneActions = {
   gesture, swipe, mirrorMessage, mirrorPost, syncClipboard, setKeyboard,
   toggleFullscreen, setCompact, load, showPhone, restartMirror,
-  refreshAirPlayUi, postWindow, toggleRunGuide,
+  refreshAirPlayUi, enableAirPlay, postWindow, toggleRunGuide,
 };
 
 async function syncClipboard(direction) {

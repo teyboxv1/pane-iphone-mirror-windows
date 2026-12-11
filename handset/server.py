@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import logging
 import socket
 import threading
 import time
@@ -20,7 +21,7 @@ from handset import security
 from handset.clipboard import clipboard_from_device, clipboard_to_device
 from handset.device import read_handset, snapshot
 from handset.mux import MuxError
-from handset.airplay import airplay_status, start_airplay_receiver
+from handset.airplay import airplay_enabled, airplay_status, enable_airplay, start_airplay_receiver
 from handset.screen import restart_screen, screen_status, start_screen
 from handset.wifi import pair_for_wifi, wifi_discovery_snapshot, wifi_paired_udids
 from handset.window import ALLOWED_ACTIONS, window_action
@@ -37,6 +38,8 @@ _HOP_BY_HOP = frozenset(
 # Never relay a Basic challenge from the screen server: the browser would show a login box.
 _UPSTREAM_DROP = frozenset({"www-authenticate", "set-cookie"})
 _CLIENT_GONE = (BrokenPipeError, ConnectionAbortedError, ConnectionResetError)
+_STREAM_DOWN = "Screen stream is not running."
+logger = logging.getLogger(__name__)
 
 # The screen-server routes Pane's own pages use. Everything else the screen
 # server offers (clipboard, accessibility, style, rotation, debug, audio, its
@@ -261,6 +264,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/screen/restart":
             self._json(restart_screen(udid))
             return
+        if path == "/api/airplay/enable":
+            self._json(enable_airplay())
+            return
         if path == "/api/clipboard":
             direction = payload.get("direction")
             if direction == "from-device":
@@ -399,8 +405,9 @@ class Handler(BaseHTTPRequestHandler):
                 if not self._write_client(chunk):
                     return
         except (OSError, http.client.HTTPException) as error:
+            logger.info("Screen stream relay ended: %s", error)
             if not started:
-                self._json({"error": f"Screen stream is not running ({error})."}, status=503)
+                self._json({"error": _STREAM_DOWN}, status=503)
         finally:
             conn.close()
 
@@ -443,8 +450,9 @@ class Handler(BaseHTTPRequestHandler):
             if payload:
                 self._write_client(payload)
         except (OSError, http.client.HTTPException) as error:
+            logger.info("Screen server request %s %s failed: %s", method, target, error)
             if not started:
-                self._json({"error": f"Screen stream is not running ({error})."}, status=503)
+                self._json({"error": _STREAM_DOWN}, status=503)
         finally:
             conn.close()
 
@@ -513,7 +521,8 @@ class SingleServer(ThreadingHTTPServer):
 
 def main() -> None:
     server = SingleServer((HOST, PORT), Handler)
-    start_airplay_receiver()
+    if airplay_enabled():
+        start_airplay_receiver()
     link = security.bootstrap_url(HOST, PORT, security.issue_bootstrap(ttl=600))
     print(f"Handset listening on http://{HOST}:{PORT}", flush=True)
     print(f"Open this link within 10 minutes (it works once): {link}", flush=True)

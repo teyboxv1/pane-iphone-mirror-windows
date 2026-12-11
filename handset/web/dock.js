@@ -257,6 +257,7 @@
     requestAnimationFrame(() => place(pop[name], anchor));
     if (name === 'audio') {
       $('#audio-popup').hidden = false;
+      await api.enableAirPlay?.();
       await api.refreshAirPlayUi();
     }
     refresh();

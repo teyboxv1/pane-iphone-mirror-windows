@@ -21,10 +21,10 @@ import time
 import webbrowser
 from pathlib import Path
 
-from handset import security
-from handset.airplay import start_airplay_receiver, stop_airplay_receiver
+from handset import logs, security
+from handset.airplay import airplay_enabled, start_airplay_receiver, stop_airplay_receiver
 from handset.server import HOST, PORT, Handler, SingleServer
-from handset.window import start_caption_stripper
+from handset.window import set_profile_dir, start_caption_stripper
 
 PORT = int(os.environ.get("PANE_PORT", PORT))
 URL = f"http://{HOST}:{PORT}/"
@@ -43,15 +43,9 @@ BROWSERS = (
 
 
 def _setup_logging() -> None:
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    handler = logging.FileHandler(DATA_DIR / "pane.log", encoding="utf-8")
-    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
-    logging.basicConfig(level=logging.INFO, handlers=[handler])
-    # A windowed exe has no console, so print() and tracebacks would be lost.
-    if sys.stdout is None or sys.stderr is None:
-        log = open(DATA_DIR / "pane.log", "a", encoding="utf-8", buffering=1)
-        sys.stdout = sys.stdout or log
-        sys.stderr = sys.stderr or log
+    # Size-capped, request bodies redacted; print() and tracebacks of the
+    # windowed exe go to the same file.
+    logs.setup(DATA_DIR)
 
 
 def _already_running() -> bool:
@@ -157,6 +151,7 @@ def _open_window(url: str) -> subprocess.Popen | None:
 
 def main() -> None:
     _setup_logging()
+    set_profile_dir(DATA_DIR / "window")
     if _already_running():
         url = _remote_window_url()
         if url is None:
@@ -170,7 +165,8 @@ def main() -> None:
     logging.info("Pane listening on %s", URL)
     _write_launch_key()
 
-    start_airplay_receiver()
+    if airplay_enabled():
+        start_airplay_receiver()
 
     window = _open_window(_local_window_url())
     if window is None:
