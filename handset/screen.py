@@ -14,6 +14,7 @@ import threading
 
 from handset.device import developer_mode_enabled, product_version
 from handset.mux import MuxError, list_devices
+from handset.security import UPSTREAM_PASSWORD, upstream_authorization
 from handset.wifi import wifi_paired_udids, wifi_tunnel
 
 DEVELOPER_MODE_MESSAGE = (
@@ -58,7 +59,7 @@ def restart_screen(udid: str | None = None) -> dict:
     for path in ("/restart", "/pli"):
         try:
             conn = http.client.HTTPConnection("127.0.0.1", 8766, timeout=20)
-            conn.request("POST", path, body=b"", headers={})
+            conn.request("POST", path, body=b"", headers={"Authorization": upstream_authorization()})
             response = conn.getresponse()
             response.read()
             conn.close()
@@ -179,6 +180,9 @@ async def _stream(rsd, udid: str, ScreenStreamServer) -> None:
         rsd,
         bind="127.0.0.1",
         http_port=8766,
+        # Every request to 8766 must carry this launch's password. Pane's proxy
+        # adds it; web pages cannot.
+        password=UPSTREAM_PASSWORD,
         audio_default_on=False,
     )
 

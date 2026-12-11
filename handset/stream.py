@@ -3,14 +3,35 @@
 from __future__ import annotations
 
 import json
+from typing import Optional
 
 from pymobiledevice3.remote.core_device.device_info import display_rotation
 from pymobiledevice3.remote.core_device.hevc_rps import parse_sps
 from pymobiledevice3.remote.core_device.screen_stream import ScreenStreamServer, _hevc_rbsp
 
+from handset.security import allowed_hosts, allowed_origins
+
+
+_FORBIDDEN = b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+
 
 class PaneStreamServer(ScreenStreamServer):
     _touch_rotation = 0
+
+    def _refuse_request(self, headers: dict[str, str]) -> Optional[bytes]:
+        """Tighter than upstream: Host must be this server, and ``Origin: null`` is refused.
+
+        Upstream lets a missing or ``null`` Origin through and compares Origin only with
+        whatever Host the client sent, which a DNS-rebound page controls. Its password
+        check still runs afterwards.
+        """
+        host = headers.get("host", "").strip().lower()
+        if host not in allowed_hosts(self._http_port):
+            return _FORBIDDEN
+        origin = headers.get("origin")
+        if origin is not None and origin.strip().lower() not in allowed_origins(self._http_port):
+            return _FORBIDDEN
+        return super()._refuse_request(headers)
 
     def _apply_display(self, display: dict) -> bool:
         native = display_rotation({"currentOrientation": display.get("nativeOrientation")})

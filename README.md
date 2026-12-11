@@ -73,7 +73,7 @@ pip install -r requirements.txt
 python -m handset.server
 ```
 
-Open http://127.0.0.1:8765 in Edge or Chrome, select **Cable**, then click **Start mirroring**. On iPad, the live frame and pointer coordinates follow device rotation.
+Open the one-time link it prints (`http://127.0.0.1:8765/bootstrap?t=…`, valid for 10 minutes) in Edge or Chrome, select **Cable**, then click **Start mirroring**. On iPad, the live frame and pointer coordinates follow device rotation.
 
 **Build `Pane.exe`**
 
