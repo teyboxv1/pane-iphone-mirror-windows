@@ -4,6 +4,10 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
+# Refuse to build from packages that differ from the release lock.
+python "$root\tools\license_check.py" verify-lock
+if ($LASTEXITCODE -ne 0) { throw "Installed packages do not match packaging\requirements-release.txt" }
+
 # Third-party licence texts to bundle; see COMPLIANCE.md.
 if (Test-Path "$root\build\notices") { Remove-Item -Recurse -Force "$root\build\notices" }
 python "$root\tools\license_check.py" notices --out "$root\build\notices"

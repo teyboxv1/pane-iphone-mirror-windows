@@ -101,17 +101,29 @@ Before tagging
 [ ] New contributors added to COPYRIGHT.md
 [ ] handset/bin/shairport.exe: absent, OR its exact source is added to the third-party source zip
 
-Build (clean checkout of the tag)
-[ ] python -m pip install --no-deps -r packaging/requirements-release.txt
-[ ] powershell -ExecutionPolicy Bypass -File packaging\release_compliance.ps1 -Version X.Y.Z
-[ ] Read build\third-party-source-X.Y.Z\SOURCE-MANIFEST.txt; add any "NO SDIST" source by hand
+Build (GitHub Actions, .github/workflows/release.yml)
+[ ] Tag the merged commit on main and push the tag: git tag -s vX.Y.Z; git push origin vX.Y.Z
+[ ] The release workflow is green: tests, lock, licences, build, provenance
+[ ] Read SOURCE-MANIFEST.txt in the workflow's release-X.Y.Z artifact; add any "NO SDIST"
+    source to the draft's third-party source zip (and update SHA256SUMS.txt if you do)
 [ ] Verify the pinned PyAV FFmpeg source manifest matches the bundled DLLs
 
 Publish
-[ ] gh release upload vX.Y.Z dist\release-X.Y.Z\*
-[ ] Release notes say: "Licensed under GPL-3.0-only. Source, licences and SBOM are attached."
+[ ] Review the draft release the workflow created; edit the notes from CHANGELOG.md
+[ ] gh attestation verify Pane.exe --repo teyboxv1/pane-iphone-mirror-windows
+[ ] Publish the draft
 [ ] Download Pane.exe from the release page and compare its SHA-256 with SHA256SUMS.txt
 ```
+
+The workflow refuses a tag that is not `vX.Y.Z`, is not on `main`, or does not match
+`packaging/version.txt`. It waits for approval in the `release` environment.
+Its build job has read-only repository access; only the `draft` job, which runs no
+project code, can create the release, and it creates a draft, never a published release.
+
+To build locally instead (for testing, or if Actions is unavailable), check out the tag
+and run `powershell -ExecutionPolicy Bypass -File packaging\release_compliance.ps1 -Version X.Y.Z`
+after `python -m pip install --no-deps -r packaging/requirements-release.txt`. A local
+build has no provenance attestation; say so in the release notes.
 
 ## Repository settings (maintainer action)
 
@@ -124,8 +136,15 @@ These can only be set in GitHub; nothing in this repository changes them.
   [DCO GitHub App](https://github.com/apps/dco). Don't run both.
 - **Private vulnerability reporting**: enable it (Settings → Code security) so the link
   in SECURITY.md works.
-- **Pin actions by commit SHA** if you want stronger supply-chain protection than the
-  `@v4` / `@v5` tags in the workflow.
+- **Release environment**: the release workflow's `build` job uses the `release`
+  environment, which GitHub creates on its first run. Add yourself as a required
+  reviewer there (Settings → Environments → release) so nothing is built, signed or
+  drafted without your approval, and limit it to `v*` tags.
+- **Tag protection**: add a ruleset for `v*` tags that only maintainers can create,
+  update or delete.
+- **Code signing** (optional): to sign `Pane.exe` in the workflow, add the secrets
+  `PANE_SIGN_PFX_BASE64` (the .pfx file, base64) and `PANE_SIGN_PFX_PASSWORD` to the
+  `release` environment, not the repository, so only approved release runs see them.
 - **Two-factor authentication** for everyone with write access.
 
 ## Redistributing Pane and forking it

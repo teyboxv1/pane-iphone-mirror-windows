@@ -4,7 +4,10 @@
 from __future__ import annotations
 
 import atexit
+import hashlib
+import json
 import logging
+import os
 import subprocess
 import sys
 import threading
@@ -24,19 +27,74 @@ _START_FILL = "50"
 
 _SHAIRPORT_NAME = "shairport.exe"
 
+# SHA-256 of the Shairport4w builds Pane may run. Empty means any copy found in
+# the allowed places runs, and its hash is logged so it can be pinned here.
+SHAIRPORT_SHA256: frozenset[str] = frozenset()
+
+
+def _settings_file() -> Path:
+    return user_bin_dir().parent / "settings.json"
+
+
+def airplay_enabled() -> bool:
+    """Pane Audio is off until the user opens its panel once.
+
+    It listens on the local network, so it should not start for people who
+    never use it.
+    """
+    try:
+        return json.loads(_settings_file().read_text(encoding="utf-8")).get("airplay") is True
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def _remember_enabled() -> None:
+    path = _settings_file()
+    try:
+        try:
+            settings = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(settings, dict):
+                settings = {}
+        except (OSError, ValueError):
+            settings = {}
+        settings["airplay"] = True
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(settings), encoding="utf-8")
+    except OSError as error:
+        logger.warning("Could not save the Pane Audio setting: %s", error)
+
+
+def enable_airplay() -> dict:
+    """Turn Pane Audio on now and on later launches."""
+    if not airplay_available():
+        return airplay_status()
+    _remember_enabled()
+    start_airplay_receiver()
+    return airplay_status()
+
+
+def _digest(path: Path) -> str:
+    sha = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            sha.update(block)
+    return sha.hexdigest()
+
+
+def user_bin_dir() -> Path:
+    """Where a user of Pane.exe may put shairport.exe: writable by that Windows user only."""
+    return Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "Pane" / "bin"
+
 
 def _find_shairport_bin() -> Path | None:
+    # Never the folder Pane.exe was started from (usually Downloads) or the
+    # current directory: a file planted there would run as the user.
     candidates: list[Path] = []
     if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
         candidates.append(Path(sys._MEIPASS) / "handset" / "bin" / _SHAIRPORT_NAME)
-    here = Path(__file__).resolve().parent
-    candidates.extend(
-        [
-            here / "bin" / _SHAIRPORT_NAME,
-            Path(sys.executable).resolve().parent / "handset" / "bin" / _SHAIRPORT_NAME,
-            Path.cwd() / "handset" / "bin" / _SHAIRPORT_NAME,
-        ]
-    )
+    else:
+        candidates.append(Path(__file__).resolve().parent / "bin" / _SHAIRPORT_NAME)
+    candidates.append(user_bin_dir() / _SHAIRPORT_NAME)
     for path in candidates:
         if path.is_file():
             return path
@@ -66,16 +124,27 @@ def configure_registry() -> None:
 
 
 def _running_pid() -> int | None:
+    """The receiver Pane started, if it is still running. Pane manages only this one."""
     if _PROCESS is not None and _PROCESS.poll() is None:
         return _PROCESS.pid
+    return None
+
+
+def _foreign_pid() -> int | None:
+    """A shairport.exe that Pane did not start. Pane leaves it alone."""
     try:
         import psutil
     except ImportError:
         return None
+    own = _running_pid()
     for proc in psutil.process_iter(["name"]):
-        if (proc.info.get("name") or "").lower() == _SHAIRPORT_NAME:
+        if (proc.info.get("name") or "").lower() == _SHAIRPORT_NAME and proc.pid != own:
             return int(proc.pid)
     return None
+
+
+def _any_receiver_pid() -> int | None:
+    return _running_pid() or _foreign_pid()
 
 
 def _hide_windows(pid: int) -> None:
@@ -119,10 +188,14 @@ def _launch() -> bool:
             return False
         if _PROCESS is not None and _PROCESS.poll() is None:
             return True
-        existing = _running_pid()
-        if existing is not None:
-            _hide_later(existing)
+        if _foreign_pid() is not None:
+            # Another Shairport already owns the AirPlay port; use it as is.
             return True
+        digest = _digest(exe)
+        if SHAIRPORT_SHA256 and digest not in SHAIRPORT_SHA256:
+            logger.error("Refusing to start %s: SHA-256 %s is not a known Shairport4w build", exe, digest)
+            return False
+        logger.info("Starting AirPlay receiver %s (SHA-256 %s)", exe, digest)
         configure_registry()
         try:
             _PROCESS = subprocess.Popen(
@@ -143,7 +216,7 @@ def _launch() -> bool:
 
 def _watch() -> None:
     while not _STOP.wait(2):
-        if _find_shairport_bin() is None or _running_pid() is not None:
+        if _find_shairport_bin() is None or _any_receiver_pid() is not None:
             continue
         logger.info("Pane Audio closed; starting it again")
         _launch()
@@ -164,7 +237,7 @@ def start_airplay_receiver() -> bool:
 
 
 def is_airplay_connected() -> bool:
-    pid = _running_pid()
+    pid = _any_receiver_pid()
     if pid is None:
         return False
     try:
@@ -195,22 +268,15 @@ def stop_airplay_receiver() -> None:
                 proc.kill()
             except Exception:
                 pass
-    try:
-        import psutil
-
-        for found in psutil.process_iter(["name"]):
-            if (found.info.get("name") or "").lower() == _SHAIRPORT_NAME:
-                found.terminate()
-    except Exception:
-        pass
     logger.info("AirPlay audio receiver stopped")
 
 
 def airplay_status() -> dict:
     available = airplay_available()
-    running = _running_pid() is not None
+    running = _any_receiver_pid() is not None
     return {
         "available": available,
+        "enabled": airplay_enabled(),
         "running": running,
         "connected": is_airplay_connected() if running else False,
     }

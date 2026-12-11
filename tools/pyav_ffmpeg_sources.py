@@ -4,8 +4,12 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
+import os
 import pathlib
 import subprocess
+
+# By full path, so a curl.exe in the current folder is never run instead.
+CURL = pathlib.Path(os.environ.get("SystemRoot") or r"C:\Windows") / "System32" / "curl.exe"
 
 
 def fetch(package: dict, out: pathlib.Path) -> None:
@@ -13,7 +17,7 @@ def fetch(package: dict, out: pathlib.Path) -> None:
     if not target.exists() or hashlib.sha256(target.read_bytes()).hexdigest() != package["sha256"]:
         print(f"Downloading {package['name']} from {package['url']}", flush=True)
         subprocess.run(
-            ["curl.exe", "--fail", "--location", "--silent", "--show-error", "--ssl-no-revoke", "--connect-timeout", "30", "--max-time", "300", "--retry", "2", "--output", str(target), package["url"]],
+            [str(CURL), "--fail", "--location", "--silent", "--show-error", "--ssl-no-revoke", "--connect-timeout", "30", "--max-time", "300", "--retry", "2", "--output", str(target), package["url"]],
             check=True,
         )
     actual = hashlib.sha256(target.read_bytes()).hexdigest()

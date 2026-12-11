@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import ctypes
+import threading
 import time
+from pathlib import Path
 from threading import Thread
 
 _user32 = ctypes.windll.user32
@@ -15,6 +17,56 @@ _RESIZE_MIN_H = 480
 _RESIZE_MAX_H = 1600
 
 ALLOWED_ACTIONS = frozenset({"minimize", "close", "resize", "drag"})
+
+_BROWSER_NAMES = frozenset({"chrome.exe", "msedge.exe"})
+_PID_CACHE_SECONDS = 3.0
+_profile_dir: str | None = None
+_pid_lock = threading.Lock()
+_pid_cache: dict = {"at": 0.0, "pids": frozenset()}
+
+
+def set_profile_dir(path: Path | str) -> None:
+    """The --user-data-dir Pane gives its browser window; only that browser's windows are touched."""
+    global _profile_dir
+    _profile_dir = str(path)
+    with _pid_lock:
+        _pid_cache.update(at=0.0, pids=frozenset())
+
+
+def _scan_profile_pids() -> frozenset[int]:
+    if not _profile_dir:
+        return frozenset()
+    try:
+        import psutil
+    except ImportError:
+        return frozenset()
+    marker = f"--user-data-dir={_profile_dir}".lower()
+    pids = set()
+    for proc in psutil.process_iter(["name", "cmdline"]):
+        try:
+            if (proc.info.get("name") or "").lower() not in _BROWSER_NAMES:
+                continue
+            if any(str(arg).lower() == marker for arg in proc.info.get("cmdline") or ()):
+                pids.add(proc.pid)
+        except Exception:
+            continue
+    return frozenset(pids)
+
+
+def _profile_pids(refresh: bool = False) -> frozenset[int]:
+    with _pid_lock:
+        fresh = time.monotonic() - _pid_cache["at"] < _PID_CACHE_SECONDS
+        if fresh and not refresh and _pid_cache["pids"]:
+            return _pid_cache["pids"]
+        pids = _scan_profile_pids()
+        _pid_cache.update(at=time.monotonic(), pids=pids)
+        return pids
+
+
+def _window_pid(hwnd) -> int:
+    pid = ctypes.c_ulong()
+    _user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    return pid.value
 
 
 def _get_window_long(hwnd: int, index: int) -> int:
@@ -30,10 +82,26 @@ def _set_window_long(hwnd: int, index: int, value: int) -> int:
 
 
 def find_pane_hwnd() -> int | None:
+    """Pane's app window: a visible "Pane…" window of the browser running Pane's own profile.
+
+    Matching on the title alone could pick a web page called "Pane" in the
+    user's everyday browser.
+    """
+    hwnd = _find_hwnd(_profile_pids())
+    if hwnd is None:
+        hwnd = _find_hwnd(_profile_pids(refresh=True))
+    return hwnd
+
+
+def _find_hwnd(pids: frozenset[int]) -> int | None:
+    if not pids:
+        return None
     found: list[int] = []
 
     def enum_cb(hwnd, _):
         if not _user32.IsWindowVisible(hwnd):
+            return True
+        if _window_pid(hwnd) not in pids:
             return True
         length = _user32.GetWindowTextLengthW(hwnd)
         title = ""

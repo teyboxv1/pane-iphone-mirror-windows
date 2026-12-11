@@ -35,4 +35,16 @@ Each release lists the SHA-256 of `Pane.exe` in `SHA256SUMS.txt`. Compare it wit
 Get-FileHash .\Pane.exe -Algorithm SHA256
 ```
 
+Releases from 1.4.1 on are built by GitHub Actions from the tagged commit
+([release.yml](.github/workflows/release.yml)), which records a signed build-provenance
+attestation for every release file. With the [GitHub CLI](https://cli.github.com/):
+
+```powershell
+gh attestation verify .\Pane.exe --repo teyboxv1/pane-iphone-mirror-windows
+```
+
+It succeeds only if the file is byte-for-byte what that workflow built, and names the
+tag and commit it was built from. Releases before 1.4.1 were built by hand and have no
+attestation.
+
 `Pane.exe` is not code-signed yet, so Windows SmartScreen may warn.

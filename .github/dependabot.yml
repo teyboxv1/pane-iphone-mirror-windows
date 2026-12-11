@@ -1,0 +1,12 @@
+# Keeps the workflow actions current. Python pins live in a generated lock
+# (packaging/requirements-release.txt, see COMPLIANCE.md) and are updated with
+# tools/license_check.py, so pip is not listed here.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
