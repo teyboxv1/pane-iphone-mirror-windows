@@ -7,10 +7,12 @@ window onto the running one.
 
 from __future__ import annotations
 
+import hmac
 import http.client
 import json
 import logging
 import os
+import secrets
 import socket
 import subprocess
 import sys
@@ -77,30 +79,59 @@ def _local_window_url() -> str:
     return security.bootstrap_url(HOST, PORT, security.issue_bootstrap())
 
 
-def _remote_window_url() -> str:
-    """Ask the copy that is already running for a one-time sign-in link."""
+PORT_BUSY_MESSAGE = (
+    "Pane could not start because another program is using port {port}, "
+    "or an older copy of Pane is still running.\n\n"
+    "Close the other program or the older Pane, then open Pane again."
+)
+
+
+def _remote_window_url() -> str | None:
+    """Ask the copy that is already running for a one-time sign-in link.
+
+    Returns None unless whatever answers on the port proves it holds this
+    user's launch key: a window is never opened onto another program's page.
+    """
     try:
         port_text, key = LAUNCH_KEY_FILE.read_text(encoding="ascii").strip().split(" ", 1)
         if int(port_text) != PORT:
             raise ValueError("launch key is for another port")
+        nonce = secrets.token_urlsafe(24)
         conn = http.client.HTTPConnection(HOST, PORT, timeout=5)
         try:
             conn.request(
                 "POST",
                 security.ISSUE_PATH,
                 body=b"",
-                headers={security.LAUNCH_KEY_HEADER: key, "Content-Length": "0"},
+                headers={
+                    security.NONCE_HEADER: nonce,
+                    security.PROOF_HEADER: security.launch_proof(key, "client", nonce, str(PORT)),
+                    "Content-Length": "0",
+                },
             )
             response = conn.getresponse()
             data = json.loads(response.read() or b"{}")
         finally:
             conn.close()
-        if response.status != 200 or not isinstance(data.get("token"), str):
+        token, proof = data.get("token"), data.get("proof")
+        if response.status != 200 or not isinstance(token, str) or not isinstance(proof, str):
             raise ValueError(f"running copy answered {response.status}")
-        return security.bootstrap_url(HOST, PORT, data["token"])
-    except (OSError, ValueError, http.client.HTTPException) as error:
+        expected = security.launch_proof(key, "server", nonce, token)
+        if not hmac.compare_digest(proof.encode(), expected.encode()):
+            raise ValueError("the program on the port could not prove it is Pane")
+        return security.bootstrap_url(HOST, PORT, token)
+    except (OSError, ValueError, AttributeError, http.client.HTTPException) as error:
         logging.warning("Could not get a sign-in link from the running Pane: %s", error)
-        return URL
+        return None
+
+
+def _tell_user(text: str) -> None:
+    try:
+        import ctypes
+
+        ctypes.windll.user32.MessageBoxW(None, text, "Pane", 0x30)  # MB_ICONWARNING
+    except Exception:
+        print(text, file=sys.stderr)
 
 
 def _open_window(url: str) -> subprocess.Popen | None:
@@ -127,7 +158,11 @@ def _open_window(url: str) -> subprocess.Popen | None:
 def main() -> None:
     _setup_logging()
     if _already_running():
-        _open_window(_remote_window_url())
+        url = _remote_window_url()
+        if url is None:
+            _tell_user(PORT_BUSY_MESSAGE.format(port=PORT))
+        else:
+            _open_window(url)
         return
 
     server = SingleServer((HOST, PORT), Handler)

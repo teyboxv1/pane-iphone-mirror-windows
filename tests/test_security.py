@@ -219,13 +219,27 @@ class ServerSecurityTests(unittest.TestCase):
             self.assertEqual(status, 403, path)
             self.assertNotIn("Set-Cookie", headers)
 
+    def proof_headers(self, nonce, key=None, port=None):
+        proof = security.launch_proof(key or security.LAUNCH_KEY, "client", nonce, str(port or self.port))
+        return [(security.NONCE_HEADER, nonce), (security.PROOF_HEADER, proof)]
+
     def test_issue_bootstrap_for_second_copy(self) -> None:
-        key = (security.LAUNCH_KEY_HEADER, security.LAUNCH_KEY)
-        status, _, body = self.request("POST", security.ISSUE_PATH, [key], b"")
+        nonce = "n" * 24
+        status, _, body = self.request("POST", security.ISSUE_PATH, self.proof_headers(nonce), b"")
         self.assertEqual(status, 200)
-        token = json.loads(body)["token"]
-        self.assertTrue(security.consume_bootstrap(token))
-        for headers in ([(security.LAUNCH_KEY_HEADER, "wrong")], [], [key, ("Origin", self.origin)], [key, ("Cookie", self.cookie)]):
+        data = json.loads(body)
+        self.assertEqual(data["proof"], security.launch_proof(security.LAUNCH_KEY, "server", nonce, data["token"]))
+        self.assertTrue(security.consume_bootstrap(data["token"]))
+        refused = [
+            self.proof_headers(nonce),  # replayed nonce
+            self.proof_headers("w" * 24, key="wrong-key"),
+            self.proof_headers("p" * 24, port=self.port + 1),
+            self.proof_headers("short"),
+            [],
+            [*self.proof_headers("o" * 24), ("Origin", self.origin)],
+            [*self.proof_headers("c" * 24), ("Cookie", self.cookie)],
+        ]
+        for headers in refused:
             status, _, _ = self.request("POST", security.ISSUE_PATH, headers, b"")
             self.assertEqual(status, 403, headers)
 

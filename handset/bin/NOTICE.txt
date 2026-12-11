@@ -5,5 +5,7 @@ When handset/bin/shairport.exe is present, it is derived from Shairport4w
 contributors, licensed under the GNU General Public License v3.0 or later.
 
 Place the Shairport4w release binary at handset/bin/shairport.exe if you
-wish to enable the Pane Audio AirPlay output. The main Pane application
+wish to enable the Pane Audio AirPlay output when running from source. With
+Pane.exe, place it at %LOCALAPPDATA%\Pane\bin\shairport.exe instead. Pane does
+not look for it next to Pane.exe or in the current folder. The main Pane application
 remains GPL-3.0; see LICENSE in the repository root.

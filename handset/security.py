@@ -15,6 +15,7 @@ Windows user is out of scope: it can already do whatever the user can.
 from __future__ import annotations
 
 import base64
+import hashlib
 import hmac
 import secrets
 import threading
@@ -24,7 +25,8 @@ from http.cookies import CookieError, SimpleCookie
 COOKIE_NAME = "pane_session"
 BOOTSTRAP_PATH = "/bootstrap"
 ISSUE_PATH = "/api/bootstrap"
-LAUNCH_KEY_HEADER = "X-Pane-Launch-Key"
+NONCE_HEADER = "X-Pane-Nonce"
+PROOF_HEADER = "X-Pane-Proof"
 BOOTSTRAP_TTL = 120.0
 
 # Fresh for every launch: a restart signs every old window out.
@@ -37,6 +39,8 @@ UPSTREAM_PASSWORD = secrets.token_urlsafe(32)
 
 _BOOTSTRAP: dict[str, float] = {}
 _BOOTSTRAP_LOCK = threading.Lock()
+_SEEN_NONCES: dict[str, float] = {}
+_NONCE_TTL = 300.0
 
 LOOPBACK_NAMES = ("127.0.0.1", "localhost")
 
@@ -90,8 +94,32 @@ def session_cookie() -> str:
     return f"{COOKIE_NAME}={SESSION_SECRET}; Path=/; HttpOnly; SameSite=Strict"
 
 
-def launch_key_ok(value: str | None) -> bool:
-    return bool(value) and hmac.compare_digest(value.encode(), LAUNCH_KEY.encode())
+def launch_proof(key: str, role: str, *parts: str) -> str:
+    """HMAC that proves knowledge of the launch key without sending it.
+
+    A second copy of Pane and the running copy each prove themselves to the
+    other, so neither hands the key, or a window, to a program squatting on
+    Pane's port.
+    """
+    message = "|".join((role, *parts)).encode()
+    return hmac.new(key.encode(), message, hashlib.sha256).hexdigest()
+
+
+def client_proof_ok(nonce: str | None, proof: str | None, port: int) -> bool:
+    """Check a second copy's request; each nonce works once."""
+    if not nonce or not proof or not 16 <= len(nonce) <= 128:
+        return False
+    expected = launch_proof(LAUNCH_KEY, "client", nonce, str(port))
+    if not hmac.compare_digest(proof.encode(), expected.encode()):
+        return False
+    now = time.monotonic()
+    with _BOOTSTRAP_LOCK:
+        for stale in [key for key, seen in _SEEN_NONCES.items() if seen + _NONCE_TTL < now]:
+            del _SEEN_NONCES[stale]
+        if nonce in _SEEN_NONCES:
+            return False
+        _SEEN_NONCES[nonce] = now
+    return True
 
 
 def issue_bootstrap(ttl: float = BOOTSTRAP_TTL) -> str:

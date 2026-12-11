@@ -4,8 +4,11 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import socket
 import subprocess
+import threading
+import time
 from pathlib import Path
 
 from handset.mux import MuxError, list_devices, lockdown_request, open_lockdown
@@ -30,8 +33,27 @@ DRIVER_PATHS = (
     Path(r"C:\Program Files (x86)\Common Files\Apple\Mobile Device Support"),
 )
 
+# By full path: a bare "sc" would be looked up next to Pane.exe first, where a
+# downloaded file of that name could be waiting.
+SC_EXE = Path(os.environ.get("SystemRoot") or r"C:\Windows") / "System32" / "sc.exe"
+
+# /api/status is polled; the driver check starts a process each time.
+DRIVER_CACHE_SECONDS = 5.0
+_DRIVER_LOCK = threading.Lock()
+_DRIVER_CACHE: dict = {"at": 0.0, "value": None}
+
 
 def driver_status() -> dict:
+    with _DRIVER_LOCK:
+        cached = _DRIVER_CACHE["value"]
+        if cached is not None and time.monotonic() - _DRIVER_CACHE["at"] < DRIVER_CACHE_SECONDS:
+            return dict(cached)
+        value = _read_driver_status()
+        _DRIVER_CACHE.update(at=time.monotonic(), value=value)
+        return dict(value)
+
+
+def _read_driver_status() -> dict:
     found = [str(path) for path in DRIVER_PATHS if path.exists()]
     service = _service_state("Apple Mobile Device Service")
     mux = _mux_listening()
@@ -133,7 +155,7 @@ def _mux_listening() -> bool:
 def _service_state(name: str) -> str | None:
     try:
         completed = subprocess.run(
-            ["sc", "query", name],
+            [str(SC_EXE), "query", name],
             capture_output=True,
             text=True,
             timeout=8,

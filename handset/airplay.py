@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import atexit
 import logging
+import os
 import subprocess
 import sys
 import threading
@@ -25,18 +26,20 @@ _START_FILL = "50"
 _SHAIRPORT_NAME = "shairport.exe"
 
 
+def user_bin_dir() -> Path:
+    """Where a user of Pane.exe may put shairport.exe: writable by that Windows user only."""
+    return Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "Pane" / "bin"
+
+
 def _find_shairport_bin() -> Path | None:
+    # Never the folder Pane.exe was started from (usually Downloads) or the
+    # current directory: a file planted there would run as the user.
     candidates: list[Path] = []
     if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
         candidates.append(Path(sys._MEIPASS) / "handset" / "bin" / _SHAIRPORT_NAME)
-    here = Path(__file__).resolve().parent
-    candidates.extend(
-        [
-            here / "bin" / _SHAIRPORT_NAME,
-            Path(sys.executable).resolve().parent / "handset" / "bin" / _SHAIRPORT_NAME,
-            Path.cwd() / "handset" / "bin" / _SHAIRPORT_NAME,
-        ]
-    )
+    else:
+        candidates.append(Path(__file__).resolve().parent / "bin" / _SHAIRPORT_NAME)
+    candidates.append(user_bin_dir() / _SHAIRPORT_NAME)
     for path in candidates:
         if path.is_file():
             return path

@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import http.client
 import json
+import socket
+import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -55,9 +58,45 @@ MAX_JSON_BODY = 64 * 1024
 MAX_CLIPBOARD_BODY = 1024 * 1024
 MAX_MIRROR_BODY = 64 * 1024
 
+# Idle or slow clients give up their thread after this many seconds.
+REQUEST_TIMEOUT = 30
+# A viewer that stops reading the live stream is dropped after this long.
+STREAM_CLIENT_TIMEOUT = 60
+# Open connections at once; more are closed straight away.
+MAX_CONNECTIONS = 64
+# The Wi-Fi probe takes seconds and floods the LAN with mDNS: one at a time, reused briefly.
+DISCOVER_CACHE_SECONDS = 10.0
+
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; "
+    "connect-src 'self'; frame-src 'self'; frame-ancestors 'self'; "
+    "object-src 'none'; base-uri 'none'; form-action 'none'"
+)
+
+_DISCOVER_LOCK = threading.Lock()
+_DISCOVER_CACHE: dict = {"at": 0.0, "result": None}
+
+
+def _wifi_discover() -> tuple[int, dict]:
+    import asyncio
+
+    now = time.monotonic()
+    cached = _DISCOVER_CACHE["result"]
+    if cached is not None and now - _DISCOVER_CACHE["at"] < DISCOVER_CACHE_SECONDS:
+        return 200, cached
+    if not _DISCOVER_LOCK.acquire(blocking=False):
+        return 429, {"error": "A Wi-Fi check is already running. Try again in a few seconds."}
+    try:
+        result = asyncio.run(wifi_discovery_snapshot())
+        _DISCOVER_CACHE.update(at=time.monotonic(), result=result)
+        return 200, result
+    finally:
+        _DISCOVER_LOCK.release()
+
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    timeout = REQUEST_TIMEOUT
 
     def handle_one_request(self) -> None:
         try:
@@ -179,9 +218,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json(airplay_status())
             return
         if path == "/api/wifi/discover":
-            import asyncio
-
-            self._json(asyncio.run(wifi_discovery_snapshot()))
+            status, payload = _wifi_discover()
+            self._json(payload, status=status)
             return
         if path.startswith("/api/devices/"):
             udid = unquote(path.removeprefix("/api/devices/")).strip("/")
@@ -276,21 +314,28 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Location", "/")
         self.send_header("Set-Cookie", security.session_cookie())
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Referrer-Policy", "no-referrer")
+        self._security_headers()
         self.send_header("Content-Length", "0")
         self.end_headers()
 
     def _issue_bootstrap(self) -> None:
-        """A second copy of Pane asks for a window; it proves itself with the launch key."""
+        """A second copy of Pane asks for a window.
+
+        Both sides prove they hold the launch key with an HMAC over a fresh
+        nonce; the key itself never crosses the socket.
+        """
         if self._headers_all("Origin") or self._headers_all("Cookie"):
             self._refuse(403, "Not available to web pages.")
             return
-        if not security.launch_key_ok(self.headers.get(security.LAUNCH_KEY_HEADER)):
-            self._refuse(403, "Wrong launch key.")
+        nonce = self.headers.get(security.NONCE_HEADER)
+        if not security.client_proof_ok(nonce, self.headers.get(security.PROOF_HEADER), self._port):
+            self._refuse(403, "Wrong launch proof.")
             return
         if self._read_body(0) is None:
             return
-        self._json({"token": security.issue_bootstrap()})
+        token = security.issue_bootstrap()
+        proof = security.launch_proof(security.LAUNCH_KEY, "server", nonce, token)
+        self._json({"token": token, "proof": proof})
 
     # ----- handlers ------------------------------------------------------
 
@@ -300,12 +345,20 @@ class Handler(BaseHTTPRequestHandler):
         except MuxError as error:
             self._json({"udid": udid, "paired": False, "error": str(error)}, status=409)
 
+    def _security_headers(self, html: bool = False) -> None:
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        if html:
+            self.send_header("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+            self.send_header("X-Frame-Options", "SAMEORIGIN")
+
     def _json(self, payload: dict, status: int = 200) -> None:
         body = json.dumps(payload).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self._security_headers()
         self.end_headers()
         self.wfile.write(body)
 
@@ -322,6 +375,8 @@ class Handler(BaseHTTPRequestHandler):
         conn = http.client.HTTPConnection(STREAM_HOST, STREAM_PORT, timeout=600)
         started = False
         self.close_connection = True
+        # Longer than REQUEST_TIMEOUT: the stream only writes, and frames can pause.
+        self.connection.settimeout(STREAM_CLIENT_TIMEOUT)
         try:
             conn.request(
                 method,
@@ -417,6 +472,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self._security_headers(html=target.suffix == ".html")
         self.end_headers()
         self.wfile.write(body)
 
@@ -424,6 +480,35 @@ class Handler(BaseHTTPRequestHandler):
 class SingleServer(ThreadingHTTPServer):
     # On Windows, address reuse lets a second copy bind the same port and steal requests.
     allow_reuse_address = False
+    daemon_threads = True
+
+    def __init__(self, *args, **kwargs) -> None:
+        self._slots = threading.BoundedSemaphore(MAX_CONNECTIONS)
+        super().__init__(*args, **kwargs)
+
+    def server_bind(self) -> None:
+        # Without this, another program can bind the same port with SO_REUSEADDR
+        # and receive some of Pane's connections.
+        exclusive = getattr(socket, "SO_EXCLUSIVEADDRUSE", None)
+        if exclusive is not None:
+            self.socket.setsockopt(socket.SOL_SOCKET, exclusive, 1)
+        super().server_bind()
+
+    def process_request(self, request, client_address) -> None:
+        if not self._slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            self._slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address) -> None:
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._slots.release()
 
 
 def main() -> None:
