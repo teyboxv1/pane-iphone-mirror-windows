@@ -1,0 +1,135 @@
+# Builds a release from its tag on GitHub's runners, records build provenance and
+# opens a DRAFT release. A maintainer reviews the draft and publishes it by hand.
+# See COMPLIANCE.md ("Release checklist") and SECURITY.md ("Checking a download").
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    # Add yourself as a required reviewer of this environment (Settings → Environments)
+    # so nothing builds or signs without your approval; keep the signing secrets there.
+    environment: release
+    permissions:
+      contents: read
+      id-token: write      # Sigstore certificate for the provenance attestation
+      attestations: write  # store the attestation with the repository
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      # Pinned to commits; Dependabot proposes updates (.github/dependabot.yml).
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Read the version from the tag
+        id: version
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -notmatch '^v(\d+\.\d+\.\d+)$') { throw "Tag $tag is not vMAJOR.MINOR.PATCH" }
+          "version=$($Matches[1])" >> $env:GITHUB_OUTPUT
+
+      - name: The tag must be on main
+        shell: pwsh
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "$env:GITHUB_SHA" origin/main
+          if ($LASTEXITCODE -ne 0) { throw "$env:GITHUB_REF_NAME is not on main. Release only reviewed, merged commits." }
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.14"
+
+      - name: Install the pinned release dependencies
+        # --no-deps: the lock is the whole tree (see license-check.yml).
+        run: python -m pip install --no-deps -r packaging/requirements-release.txt
+
+      - name: Tests
+        run: python -m unittest discover -s tests
+
+      - name: Load the code-signing certificate, if one is configured
+        # Optional. Set the release environment's secrets PANE_SIGN_PFX_BASE64 and
+        # PANE_SIGN_PFX_PASSWORD to sign Pane.exe; without them it stays unsigned.
+        shell: pwsh
+        env:
+          PFX_BASE64: ${{ secrets.PANE_SIGN_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.PANE_SIGN_PFX_PASSWORD }}
+        run: |
+          if (-not $env:PFX_BASE64) { Write-Host "No signing certificate configured; Pane.exe will be unsigned."; exit 0 }
+          $pfx = Join-Path $env:RUNNER_TEMP "pane-sign.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_BASE64))
+          try {
+            $secure = ConvertTo-SecureString $env:PFX_PASSWORD -AsPlainText -Force
+            $cert = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $secure
+          } finally {
+            Remove-Item $pfx -Force
+          }
+          "PANE_SIGN_THUMBPRINT=$($cert.Thumbprint)" >> $env:GITHUB_ENV
+
+      - name: Build Pane.exe and the compliance files
+        # Checks the tag, version.txt, the lock and every licence, builds (and signs,
+        # if configured), then writes Pane.exe, source zips, licences, SBOM and SHA256SUMS.txt.
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File packaging\release_compliance.ps1 -Version "${{ steps.version.outputs.version }}"
+
+      - name: Remove the signing certificate
+        if: always()
+        shell: pwsh
+        run: |
+          if ($env:PANE_SIGN_THUMBPRINT) { Remove-Item "Cert:\CurrentUser\My\$env:PANE_SIGN_THUMBPRINT" -DeleteKey -ErrorAction SilentlyContinue }
+
+      - name: Record build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/release-${{ steps.version.outputs.version }}/*
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ steps.version.outputs.version }}
+          path: |
+            dist/release-${{ steps.version.outputs.version }}/
+            build/third-party-source-${{ steps.version.outputs.version }}/SOURCE-MANIFEST.txt
+          if-no-files-found: error
+          retention-days: 30
+
+  draft:
+    # Only this job can write to the repository, and it runs no project code.
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-${{ needs.build.outputs.version }}
+          path: out
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          cd "out/dist/release-$VERSION"
+          # Written on Windows with CRLF line ends.
+          tr -d '\r' < SHA256SUMS.txt | sha256sum --check
+          gh release create "$TAG" --draft --verify-tag --title "Pane $VERSION" \
+            --notes "Licensed under GPL-3.0-only. Source, licences and SBOM are attached. Built by GitHub Actions from $TAG; verify with: gh attestation verify Pane.exe --repo $GH_REPO" \
+            ./*
+          if grep -q "NO SDIST" "$GITHUB_WORKSPACE/out/build/third-party-source-$VERSION/SOURCE-MANIFEST.txt"; then
+            echo "::warning::SOURCE-MANIFEST.txt lists packages with no sdist. Add their source to the third-party source zip before publishing."
+          fi
