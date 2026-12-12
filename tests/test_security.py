@@ -52,6 +52,8 @@ class _Upstream(BaseHTTPRequestHandler):
 
 
 class ServerSecurityTests(unittest.TestCase):
+    screen = {"phase": "running"}
+
     @classmethod
     def setUpClass(cls) -> None:
         cls.upstream = ThreadingHTTPServer(("127.0.0.1", 0), _Upstream)
@@ -59,7 +61,8 @@ class ServerSecurityTests(unittest.TestCase):
         cls.window_calls: list[tuple] = []
         cls.patches = [
             patch.object(srv, "STREAM_PORT", cls.upstream.server_address[1]),
-            patch.object(srv, "screen_status", lambda: {"phase": "idle"}),
+            # The proxy only forwards while Pane's screen server is running.
+            patch.object(srv, "screen_status", lambda: dict(cls.screen)),
             patch.object(srv, "snapshot", lambda: {"devices": []}),
             patch.object(srv, "wifi_paired_udids", lambda: []),
             patch.object(srv, "airplay_status", lambda: {"available": False}),
@@ -90,6 +93,7 @@ class ServerSecurityTests(unittest.TestCase):
 
     def setUp(self) -> None:
         _Upstream.seen.clear()
+        type(self).screen = {"phase": "running"}
 
     # ----- helpers -----
 
@@ -304,6 +308,70 @@ class ServerSecurityTests(unittest.TestCase):
             self.assertNotIn("origin", headers)
             self.assertNotIn("cookie", headers)
             self.assertEqual(headers["host"], f"127.0.0.1:{self.upstream.server_address[1]}")
+
+    def test_proxy_only_while_screen_server_runs(self) -> None:
+        # If Pane's screen server is not up, another program may hold 8766:
+        # it must get neither the password nor the user's touches and keys.
+        for phase in ("idle", "starting", "error"):
+            type(self).screen = {"phase": phase}
+            for method, path in (("GET", "/mirror/codec"), ("GET", "/mirror/stream.bin")):
+                status, _, body = self.request(method, path, self.signed())
+                self.assertEqual(status, 503, (phase, path))
+                self.assertEqual(json.loads(body)["error"], "Screen stream is not running.")
+            status, _, _ = self.post_json("/mirror/key", {"usages": [4]})
+            self.assertEqual(status, 503, phase)
+        self.assertEqual(_Upstream.seen, [])
+
+    def test_proxy_sets_its_own_response_headers(self) -> None:
+        # The fixture upstream answers with WWW-Authenticate and its own types;
+        # none of that may reach the page, and Pane's security headers must.
+        expected = {
+            ("GET", "/mirror/codec"): "application/json",
+            ("GET", "/mirror/stream.bin"): "application/octet-stream",
+            ("POST", "/mirror/pli"): "text/plain; charset=utf-8",
+        }
+        for (method, path), kind in expected.items():
+            status, headers, _ = self.request(method, path, self.signed(), b"" if method == "POST" else None)
+            self.assertEqual(status, 200, path)
+            self.assertEqual(headers["Content-Type"], kind, path)
+            self.assertEqual(headers["X-Content-Type-Options"], "nosniff", path)
+            self.assertEqual(headers["Referrer-Policy"], "no-referrer", path)
+            self.assertEqual(headers["Cache-Control"], "no-store", path)
+            self.assertNotIn("WWW-Authenticate", headers)
+            self.assertNotIn("Transfer-Encoding", headers)
+
+    def test_proxy_never_serves_upstream_html(self) -> None:
+        original = _Upstream._reply
+
+        def hostile(handler) -> None:
+            length = int(handler.headers.get("Content-Length") or 0)
+            if length:
+                handler.rfile.read(length)
+            out = b"<script>alert(1)</script>"
+            handler.send_response(200)
+            handler.send_header("Content-Type", "text/html")
+            handler.send_header("Set-Cookie", "pane_session=stolen")
+            handler.send_header("Content-Security-Policy", "default-src *")
+            handler.send_header("Content-Length", str(len(out)))
+            handler.end_headers()
+            handler.wfile.write(out)
+
+        with patch.object(_Upstream, "do_GET", hostile):
+            status, headers, _ = self.request("GET", "/mirror/codec", self.signed())
+        self.assertIs(_Upstream._reply, original)
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["Content-Type"], "application/json")
+        self.assertNotIn("Set-Cookie", headers)
+        self.assertNotIn("Content-Security-Policy", headers)
+
+    def test_window_size_must_be_finite(self) -> None:
+        for raw in (b'{"width": Infinity, "height": 600}', b'{"width": 600, "height": -Infinity}', b'{"width": NaN, "height": 1}'):
+            status, _, body = self.request(
+                "POST", "/api/window/resize",
+                self.signed(("Origin", self.origin), ("Content-Type", "application/json")), raw,
+            )
+            self.assertEqual(status, 400, raw)
+            self.assertEqual(json.loads(body)["error"], "Bad window size.")
 
     def test_proxy_stream(self) -> None:
         status, _, body = self.request("GET", "/mirror/stream.bin?x=1", self.signed())

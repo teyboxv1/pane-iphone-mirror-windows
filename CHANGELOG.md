@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+## 1.4.1 — unreleased
+
+### Security
+
+- Fix a vulnerability, reported privately by Zhaobin Xu (@JaspinXu), that let any web page the user visited send requests to Pane's local servers while Pane was running. It could tap, type and press buttons on a mirrored iPhone, move clipboard text, and, through DNS rebinding, read device details and the screen stream.
+  - Both local servers (8765 and the screen server on 8766) now answer only requests that name Pane's own address and come from Pane's own page.
+  - Every API and mirror request needs a session that Pane sets up when it opens its window. A new launch signs old windows out.
+  - The screen server needs a password that changes every launch and only Pane's proxy sends. The proxy forwards only the routes Pane's pages use.
+- Limit request sizes and accept only JSON bodies; add request timeouts, a connection cap, and an exclusive bind on Pane's port.
+- A second launch opens a window only after the running copy proves it is Pane.
+- Run `sc.exe` and Shairport only from fixed locations, never from the current folder or the folder Pane.exe was started from.
+- Add a Content Security Policy and other security headers.
+- Keep typed keys and clipboard text out of `pane.log`, cap the log at 5 MiB, and stop showing internal error details to the page.
+- Releases are built by GitHub Actions from the tagged commit, with a build-provenance attestation. Check a download with `gh attestation verify Pane.exe --repo teyboxv1/pane-iphone-mirror-windows`.
+
+### Changes you may notice
+
+- Pane Audio starts only after you open its panel once, then on every later launch.
+- `Pane.exe` now looks for `shairport.exe` in `%LOCALAPPDATA%\Pane\bin`. Move it there if you used Pane Audio before.
+- Pane manages only the Pane Audio receiver it started; a Shairport you started yourself is left alone.
+- When running from source, open the one-time link the server prints. Window buttons do nothing in an ordinary browser tab.
+
 ## 1.4.0 — 2026-12-05
 
 ### Interface

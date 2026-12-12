@@ -20,10 +20,10 @@ jobs:
     # Add yourself as a required reviewer of this environment (Settings → Environments)
     # so nothing builds or signs without your approval; keep the signing secrets there.
     environment: release
+    # Read-only: this job runs every pinned package's code (pip, tests, PyInstaller),
+    # so it gets neither write access nor an OIDC token for attestations.
     permissions:
       contents: read
-      id-token: write      # Sigstore certificate for the provenance attestation
-      attestations: write  # store the attestation with the repository
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -90,11 +90,6 @@ jobs:
         run: |
           if ($env:PANE_SIGN_THUMBPRINT) { Remove-Item "Cert:\CurrentUser\My\$env:PANE_SIGN_THUMBPRINT" -DeleteKey -ErrorAction SilentlyContinue }
 
-      - name: Record build provenance
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: dist/release-${{ steps.version.outputs.version }}/*
-
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-${{ steps.version.outputs.version }}
@@ -105,17 +100,32 @@ jobs:
           retention-days: 30
 
   draft:
-    # Only this job can write to the repository, and it runs no project code.
+    # Only this job can write to the repository or attest, and it runs no project code.
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
+      id-token: write      # Sigstore certificate for the provenance attestation
+      attestations: write  # store the attestation with the repository
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-${{ needs.build.outputs.version }}
           path: out
+
+      - name: Check the build's hashes
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          cd "out/dist/release-$VERSION"
+          # Written on Windows with CRLF line ends.
+          tr -d '\r' < SHA256SUMS.txt | sha256sum --check
+
+      - name: Record build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: out/dist/release-${{ needs.build.outputs.version }}/*
 
       - name: Create the draft release
         env:
@@ -125,8 +135,6 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           cd "out/dist/release-$VERSION"
-          # Written on Windows with CRLF line ends.
-          tr -d '\r' < SHA256SUMS.txt | sha256sum --check
           gh release create "$TAG" --draft --verify-tag --title "Pane $VERSION" \
             --notes "Licensed under GPL-3.0-only. Source, licences and SBOM are attached. Built by GitHub Actions from $TAG; verify with: gh attestation verify Pane.exe --repo $GH_REPO" \
             ./*

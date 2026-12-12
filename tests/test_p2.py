@@ -283,5 +283,36 @@ class LaunchTests(unittest.TestCase):
             self.assertEqual(start.called, enabled)
 
 
+class ScreenRestartTests(unittest.TestCase):
+    def test_restart_sends_password_only_to_a_running_screen_server(self) -> None:
+        from handset import screen
+
+        for phase, expected_posts in (("idle", []), ("error", []), ("starting", []), ("running", ["/restart", "/pli"])):
+            posts = []
+
+            class Conn:
+                def __init__(self, *args, **kwargs) -> None:
+                    pass
+
+                def request(self, method, path, body=None, headers=None) -> None:
+                    posts.append(path)
+
+                def getresponse(self):
+                    return SimpleNamespace(read=lambda: b"ok")
+
+                def close(self) -> None:
+                    pass
+
+            state = dict(screen._STATE, phase=phase, udid="u")
+            with (
+                patch.dict(screen._STATE, state),
+                patch("http.client.HTTPConnection", Conn),
+                patch.object(screen, "start_screen", return_value={}),
+                patch.object(screen, "_set", return_value={}),
+            ):
+                screen.restart_screen("u")
+            self.assertEqual(posts, expected_posts, phase)
+
+
 if __name__ == "__main__":
     unittest.main()
