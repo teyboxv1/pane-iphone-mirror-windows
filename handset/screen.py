@@ -55,19 +55,18 @@ def restart_screen(udid: str | None = None) -> dict:
     import http.client
 
     chosen = (udid or "").strip() or _STATE.get("udid") or _only_udid()
-    nudged = False
-    for path in ("/restart", "/pli"):
+    with _LOCK:
+        running = _STATE.get("phase") == "running"
+    # Only Pane's own screen server gets the password; see server._proxy_mirror.
+    for path in ("/restart", "/pli") if running else ():
         try:
             conn = http.client.HTTPConnection("127.0.0.1", 8766, timeout=20)
             conn.request("POST", path, body=b"", headers={"Authorization": upstream_authorization()})
             response = conn.getresponse()
             response.read()
             conn.close()
-            nudged = True
         except OSError:
             continue
-    with _LOCK:
-        running = _STATE.get("phase") == "running"
     if running:
         return _set(note="Stream restarted. If the picture is still black, press Restart screen again.")
     if chosen:

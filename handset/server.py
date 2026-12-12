@@ -32,11 +32,6 @@ PORT = 8765
 MIRROR_PREFIX = "/mirror"
 STREAM_HOST = "127.0.0.1"
 STREAM_PORT = 8766
-_HOP_BY_HOP = frozenset(
-    {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailers", "upgrade"}
-)
-# Never relay a Basic challenge from the screen server: the browser would show a login box.
-_UPSTREAM_DROP = frozenset({"www-authenticate", "set-cookie"})
 _CLIENT_GONE = (BrokenPipeError, ConnectionAbortedError, ConnectionResetError)
 _STREAM_DOWN = "Screen stream is not running."
 logger = logging.getLogger(__name__)
@@ -56,6 +51,14 @@ MIRROR_ROUTES = frozenset(
     }
 )
 MIRROR_STREAMS = frozenset({"/stream.bin"})
+# Pane sets the response type itself and relays no other upstream header, so
+# whatever answers on 8766 cannot serve a page, a cookie or a login prompt
+# from Pane's origin.
+MIRROR_TYPES = {
+    "/codec": "application/json",
+    "/stream.bin": "application/octet-stream",
+}
+MIRROR_POST_TYPE = "text/plain; charset=utf-8"
 
 MAX_JSON_BODY = 64 * 1024
 MAX_CLIPBOARD_BODY = 1024 * 1024
@@ -292,7 +295,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 width = int(payload.get("width") or 0)
                 height = int(payload.get("height") or 0)
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 self._json({"ok": False, "error": "Bad window size."}, status=400)
                 return
             self._json({"ok": window_action(action, width, height)})
@@ -376,6 +379,11 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return True
 
+    def _mirror_headers(self, method: str, target: str) -> None:
+        self.send_header("Content-Type", MIRROR_TYPES.get(target, MIRROR_POST_TYPE))
+        self.send_header("Cache-Control", "no-store")
+        self._security_headers()
+
     def _proxy_mirror_stream(self, method: str, target: str) -> None:
         """Relay the live body de-chunked; close the client connection after the stream."""
         conn = http.client.HTTPConnection(STREAM_HOST, STREAM_PORT, timeout=600)
@@ -391,11 +399,7 @@ class Handler(BaseHTTPRequestHandler):
             )
             response = conn.getresponse()
             self.send_response(response.status)
-            for key, value in response.getheaders():
-                lower = key.lower()
-                if lower in _HOP_BY_HOP or lower in _UPSTREAM_DROP or lower in {"transfer-encoding", "content-length"}:
-                    continue
-                self.send_header(key, value)
+            self._mirror_headers(method, target)
             self.end_headers()
             started = True
             while True:
@@ -416,6 +420,12 @@ class Handler(BaseHTTPRequestHandler):
         target = urlsplit(self.path).path.removeprefix(MIRROR_PREFIX) or "/"
         if (method, target) not in MIRROR_ROUTES:
             self._refuse(404, "Not found.")
+            return
+        # Only talk to 8766 while Pane's own screen server holds it. If it failed
+        # to start (say, another program had the port), touches, keys and the
+        # upstream password must not go to whoever is listening there.
+        if screen_status().get("phase") != "running":
+            self._refuse(503, _STREAM_DOWN)
             return
         if target in MIRROR_STREAMS:
             self._proxy_mirror_stream(method, target)
@@ -441,11 +451,8 @@ class Handler(BaseHTTPRequestHandler):
             payload = response.read()
             self.send_response(response.status)
             started = True
-            for key, value in response.getheaders():
-                lower = key.lower()
-                if lower in _HOP_BY_HOP or lower in _UPSTREAM_DROP:
-                    continue
-                self.send_header(key, value)
+            self._mirror_headers(method, target)
+            self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
             if payload:
                 self._write_client(payload)
