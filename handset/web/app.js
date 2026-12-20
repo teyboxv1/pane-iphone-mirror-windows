@@ -35,6 +35,7 @@ function mirrorPageUrl(screen) {
 }
 
 let selectedUdid = null;
+const knownProductTypes = new Map();
 let screenTimer = 0;
 let lastScreenIosMajor = null;
 let transport = localStorage.getItem("handset-transport") === "wifi" ? "wifi" : "usb";
@@ -230,9 +231,12 @@ function renderDevices(list) {
     item.textContent = "No iPhone detected.";
     devicesEl.append(item);
     selectedUdid = null;
+    window.PaneAppearance?.setDevice(null);
     return;
   }
   if (list.length === 1) selectedUdid = list[0].udid;
+  if (selectedUdid && !list.some((device) => device.udid === selectedUdid)) selectedUdid = null;
+  window.PaneAppearance?.setDevice(knownProductTypes.get(selectedUdid) || null);
 
   for (const device of list) {
     const item = document.createElement("li");
@@ -248,6 +252,7 @@ function renderDevices(list) {
     button.append(name, meta);
     button.addEventListener("click", () => {
       selectedUdid = device.udid;
+      window.PaneAppearance?.setDevice(knownProductTypes.get(selectedUdid) || null);
       devicesEl.querySelectorAll(".device").forEach((el) => el.classList.remove("selected"));
       button.classList.add("selected");
       if (!device.wifiOnly) openDevice(device.udid);
@@ -264,6 +269,7 @@ async function openDevice(udid) {
   detail.textContent = "Reading device…";
   try {
     const device = await getJson(`/api/devices/${encodeURIComponent(udid)}`);
+    if (udid !== selectedUdid) return;
     renderDetail(device);
     window.PaneDock?.layout();
     if (device.info?.DeviceName) {
@@ -278,7 +284,10 @@ async function openDevice(udid) {
 
 function renderDetail(device) {
   detail.replaceChildren();
-  phoneShell.classList.toggle("is-tablet", String(device.info?.ProductType ?? "").startsWith("iPad"));
+  if (device.udid && typeof device.info?.ProductType === "string") {
+    knownProductTypes.set(device.udid, device.info.ProductType);
+  }
+  window.PaneAppearance?.setDevice(device.info?.ProductType);
   const title = document.createElement("h3");
   title.textContent = device.info?.DeviceName || "iPhone";
   detail.append(title);
@@ -329,7 +338,8 @@ function renderScreen(screen) {
   }
 
   workspace.classList.remove("is-live");
-  phoneShell.classList.remove("live", "is-landscape");
+  phoneShell.classList.remove("live");
+  window.PaneAppearance?.clearDisplay();
   remotePanel.hidden = true;
   restartScreen.hidden = true;
   kbToggle.hidden = true;
@@ -421,10 +431,10 @@ function mirrorMessage(cmd, extra = {}) {
 
 window.addEventListener("message", (e) => {
   if (e.origin !== window.location.origin) return;
+  if (e.source !== screenView.contentWindow) return;
   if (e.data?.source !== "handset-mirror") return;
   if ("landscape" in e.data) {
-    phoneShell.classList.toggle("is-landscape", Boolean(e.data.landscape));
-    window.PaneDock?.layout();
+    window.PaneAppearance?.setDisplay(e.data.width, e.data.height, e.data.side);
   }
   if ("recording" in e.data) {
     window.PaneDock?.setRecording(Boolean(e.data.recording));

@@ -44,3 +44,6 @@ jobs:
 
       - name: Check licences
         run: python tools/license_check.py check
+
+      - name: Appearance geometry tests
+        run: node --test tests/test_appearance.js
