@@ -1,0 +1,182 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Pane original artwork: one opening follows the actual canvas dimensions. */
+.iphone {
+  position: relative;
+  flex: none;
+  max-width: none;
+  max-height: none;
+  --inset-x: 2.3%;
+  --inset-y: 2.3%;
+  --frame-radius: 38px;
+  --screen-radius: 28px;
+  --edge-dark: #343941;
+  --edge-light: #a0a7b0;
+  --edge-glint: #d3d7db;
+  --button-color: #686e77;
+}
+.iphone[data-material="black"] { --edge-dark: #111419; --edge-light: #444a52; --edge-glint: #858c95; --button-color: #333941; }
+.iphone[data-material="silver"] { --edge-dark: #777e86; --edge-light: #d8dee3; --edge-glint: #f5f7f8; --button-color: #b2bac1; }
+.iphone[data-material="titanium"] { --edge-dark: #766f65; --edge-light: #c5bbae; --edge-glint: #e6dfd4; --button-color: #9e9486; }
+.iphone[data-material="blue"] { --edge-dark: #152b48; --edge-light: #526d91; --edge-glint: #9ab0ca; --button-color: #30486b; }
+.iphone-rim {
+  position: absolute;
+  inset: 0;
+  padding: var(--inset-y) var(--inset-x);
+  border-radius: var(--frame-radius);
+  background: linear-gradient(105deg,
+    var(--edge-dark) 0%, var(--edge-light) 2.8%, var(--edge-glint) 3.9%,
+    var(--edge-dark) 6.5%, var(--edge-dark) 92%, var(--edge-glint) 96%, var(--edge-dark) 100%);
+  box-shadow: 0 0 0 1px rgba(0,0,0,.7), 0 26px 55px rgba(0,0,0,.48), 0 6px 16px rgba(0,0,0,.34);
+}
+.iphone[data-shadow="false"] .iphone-rim { box-shadow: 0 0 0 1px rgba(0,0,0,.55); }
+.iphone-bezel {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border-radius: var(--screen-radius);
+  background: #04060a;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.11), inset 0 0 0 2px rgba(0,0,0,.7);
+}
+.iphone-screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--screen-radius);
+  background: #07101e;
+}
+.iphone.live .placeholder { display: none; }
+.iphone-notch {
+  position: absolute;
+  z-index: 3;
+  top: 1.5%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 31%;
+  height: 3.4%;
+  background: #030406;
+  border-radius: 100px;
+  box-shadow: 0 0 0 1px rgba(70,83,105,.38);
+  pointer-events: none;
+}
+.notch-cam {
+  position: absolute;
+  right: 13%;
+  top: 38%;
+  width: 9%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 42% 40%, #263d62 0%, #0b1425 46%, #03060c 80%);
+}
+.iphone[data-frame="classic"] .iphone-notch { top: 0; width: 39%; height: 4.8%; border-radius: 0 0 16px 16px; }
+.iphone[data-frame="compact"] .iphone-notch { top: 0; width: 24%; height: 3.6%; border-radius: 0 0 12px 12px; }
+.iphone[data-frame="minimal"] .iphone-notch,
+.iphone[data-frame="tablet"] .iphone-notch,
+.iphone[data-frame="home"] .iphone-notch,
+.iphone[data-frame="screen"] .iphone-notch,
+.iphone.live .iphone-notch { display: none; }
+/* The live video already contains the device's cutout. Never paint another over it. */
+.iphone[data-orientation="left"] .iphone-notch,
+.iphone[data-orientation="right"] .iphone-notch {
+  top: 50%;
+  width: 3.4%;
+  height: 31%;
+  border-radius: 100px;
+}
+.iphone[data-orientation="left"] .iphone-notch { left: 1.5%; transform: translateY(-50%); }
+.iphone[data-orientation="right"] .iphone-notch { left: auto; right: 1.5%; transform: translateY(-50%); }
+.iphone[data-orientation="left"][data-frame="classic"] .iphone-notch,
+.iphone[data-orientation="right"][data-frame="classic"] .iphone-notch { width: 4.8%; height: 39%; }
+.iphone[data-orientation="left"][data-frame="compact"] .iphone-notch,
+.iphone[data-orientation="right"][data-frame="compact"] .iphone-notch { width: 3.6%; height: 24%; }
+.iphone[data-orientation="left"][data-frame="classic"] .iphone-notch,
+.iphone[data-orientation="left"][data-frame="compact"] .iphone-notch { left: 0; border-radius: 0 12px 12px 0; }
+.iphone[data-orientation="right"][data-frame="classic"] .iphone-notch,
+.iphone[data-orientation="right"][data-frame="compact"] .iphone-notch { right: 0; border-radius: 12px 0 0 12px; }
+.iphone[data-frame="home"] .iphone-rim::after {
+  content: "";
+  position: absolute;
+  bottom: 2.3%;
+  left: 50%;
+  width: min(9%, 38px);
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  border: 1px solid rgba(255,255,255,.28);
+  box-shadow: inset 0 0 0 2px rgba(0,0,0,.5);
+  pointer-events: none;
+}
+.iphone[data-frame="home"][data-orientation="left"] .iphone-rim::after,
+.iphone[data-frame="home"][data-orientation="right"] .iphone-rim::after { bottom: 50%; transform: translateY(50%); width: min(4%, 30px); }
+.iphone[data-frame="home"][data-orientation="left"] .iphone-rim::after { left: 2.3%; }
+.iphone[data-frame="home"][data-orientation="right"] .iphone-rim::after { left: auto; right: 2.3%; }
+.iphone[data-frame="tablet"] .iphone-rim { background: linear-gradient(115deg,var(--edge-dark),var(--edge-glint) 3%,var(--edge-light) 6%,var(--edge-dark) 95%,var(--edge-light)); }
+.iphone[data-frame="screen"] .iphone-rim { padding: 0; background: transparent; border-radius: 0; box-shadow: none; }
+.iphone[data-frame="screen"] .iphone-bezel { border-radius: 0; box-shadow: none; }
+.iphone[data-frame="screen"] .iphone-screen { border-radius: 0; }
+.iphone-key {
+  position: absolute;
+  z-index: 1;
+  width: 1.8%;
+  padding: 0;
+  border: 1px solid rgba(0,0,0,.32);
+  border-radius: 3px;
+  background: linear-gradient(90deg,var(--edge-dark),var(--button-color),var(--edge-light));
+  box-shadow: 0 1px 2px rgba(0,0,0,.5);
+  cursor: pointer;
+}
+.iphone-key:hover { filter: brightness(1.25); }
+.iphone-key:active { filter: brightness(.8); }
+.iphone[data-buttons="false"] .iphone-key,
+.iphone[data-frame="screen"] .iphone-key { display: none; }
+.key-action { left: -.9%; top: 17%; height: 4%; }
+.key-volup { left: -.9%; top: 25%; height: 7%; }
+.key-voldown { left: -.9%; top: 34%; height: 7%; }
+.key-side { right: -.9%; top: 26%; height: 11%; }
+.iphone[data-orientation="left"] .iphone-key,
+.iphone[data-orientation="right"] .iphone-key { top: -.9%; width: 7%; height: 1.8%; }
+.iphone[data-orientation="left"] .key-action { left: 18%; width: 4%; }
+.iphone[data-orientation="left"] .key-volup { left: 27%; }
+.iphone[data-orientation="left"] .key-voldown { left: 36%; }
+.iphone[data-orientation="left"] .key-side { top: auto; bottom: -.9%; left: 27%; width: 11%; }
+.iphone[data-orientation="right"] .iphone-key { top: auto; bottom: -.9%; }
+.iphone[data-orientation="right"] .key-action { left: auto; right: 18%; width: 4%; }
+.iphone[data-orientation="right"] .key-volup { left: auto; right: 27%; }
+.iphone[data-orientation="right"] .key-voldown { left: auto; right: 36%; }
+.iphone[data-orientation="right"] .key-side { left: auto; bottom: auto; top: -.9%; right: 27%; width: 11%; }
+.iphone-screen:fullscreen { border-radius: 0; background: #000; }
+.iphone-screen:fullscreen .iphone-notch { display: none; }
+.iphone-screen:fullscreen .fs-exit { display: block; }
+
+#pane-popover-display { width: min(378px, calc(100vw - 20px)); max-height: min(690px, calc(100dvh - 24px)); overflow-y: auto; }
+.appearance-settings { margin-top: 15px; padding-top: 13px; border-top: 1px solid rgba(164,191,230,.18); }
+.appearance-settings h3 { margin: 0 0 7px; color: #eaf2ff; font-size: 12px; font-weight: 650; }
+.appearance-hint { margin: 0 0 10px; color: #9fb0c9; font-size: 11px; }
+.appearance-choices { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; }
+.appearance-choice { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; min-height: 82px; padding: 8px 3px 6px; color: #b9cae0; background: #1e2c40; border: 1px solid rgba(153,184,225,.17); border-radius: 10px; font: 10px/1.15 var(--font); cursor: pointer; }
+.appearance-choice:hover, .appearance-choice:focus-visible { background: #293e5c; border-color: #87aff5; }
+.appearance-choice.is-selected { color: #fff; background: #274468; border-color: #8ab9ff; box-shadow: inset 0 0 0 1px rgba(138,185,255,.25); }
+.appearance-preview { position: relative; display: block; width: 26px; height: 49px; flex: none; border: 3px solid #9aa9bd; border-radius: 7px; background: linear-gradient(155deg,#253f5f,#0c1627); box-shadow: 0 4px 9px rgba(0,0,0,.3); }
+.appearance-preview::after { content: ""; position: absolute; top: 1px; left: 50%; width: 12px; height: 3px; transform: translateX(-50%); border-radius: 5px; background: #04080e; }
+.preview-auto { border-color: #82a9eb; }
+.preview-classic::after { top: -1px; width: 15px; height: 5px; border-radius: 0 0 4px 4px; }
+.preview-compact::after { top: -1px; width: 9px; height: 4px; border-radius: 0 0 3px 3px; }
+.preview-minimal::after, .preview-tablet::after, .preview-home::after, .preview-screen::after { display: none; }
+.preview-minimal { border-width: 2px; }
+.preview-tablet { width: 34px; height: 46px; border-radius: 6px; }
+.preview-home { border-width: 4px 3px 7px; }
+.preview-home::before { content: ""; position: absolute; left: 50%; bottom: -6px; width: 3px; height: 3px; transform: translateX(-50%); border: 1px solid #1a273a; border-radius: 50%; }
+.preview-screen { border-width: 1px; border-radius: 1px; }
+.appearance-settings .appearance-materials { display: flex; gap: 9px; margin: 6px 0 11px; }
+.appearance-swatch { width: 25px; height: 25px; padding: 0; border: 2px solid rgba(255,255,255,.27); border-radius: 50%; cursor: pointer; background: #747d88; }
+.appearance-swatch[data-material-choice="black"] { background: #1c222b; }
+.appearance-swatch[data-material-choice="silver"] { background: #d9dfe6; }
+.appearance-swatch[data-material-choice="titanium"] { background: #b3a896; }
+.appearance-swatch[data-material-choice="blue"] { background: #294e7c; }
+.appearance-swatch.is-selected { outline: 2px solid #89b6ff; outline-offset: 2px; }
+.appearance-toggles { display: flex; flex-wrap: wrap; gap: 7px 16px; margin-bottom: 10px; }
+.appearance-toggles label { display: flex; align-items: center; gap: 6px; color: #d9e5f5; font-size: 11px; cursor: pointer; }
+.appearance-toggles input { accent-color: #7eabf8; }
+.appearance-reset { padding: 5px 0; color: #a9cbff; background: none; font-size: 11px; cursor: pointer; }
+.appearance-reset:hover { color: #fff; text-decoration: underline; }

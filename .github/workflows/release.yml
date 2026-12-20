@@ -59,6 +59,9 @@ jobs:
       - name: Tests
         run: python -m unittest discover -s tests
 
+      - name: Appearance geometry tests
+        run: node --test tests/test_appearance.js
+
       - name: Load the code-signing certificate, if one is configured
         # Optional. Set the release environment's secrets PANE_SIGN_PFX_BASE64 and
         # PANE_SIGN_PFX_PASSWORD to sign Pane.exe; without them it stays unsigned.

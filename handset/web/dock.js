@@ -181,6 +181,7 @@
     if (next !== effective && openName && openName !== 'customize') close(false);
     effective = next;
     composition.dataset.dock = effective;
+    if (next !== renderedOrientation) window.PaneAppearance?.layout();
     if (renderedOrientation !== effective || renderedCapacity !== capacity()) renderDock();
     if (openName) requestAnimationFrame(() => place(pop[openName], trigger));
     requestAnimationFrame(positionSpotlight);
@@ -415,6 +416,7 @@
     displaySecondary.className = 'display-icon-row secondary';
     displaySecondary.append(...['compact', 'fullscreen'].map((id) => buttonFor(id, 'display')));
     display.append(displayPrimary, displaySecondary);
+    window.PaneAppearance?.mount(display);
     const connection = makePanel('connection', 'Connection');
     connection.append($('.panel-start'), $('#device-card'), $('.card-details'));
     $('#kb-toggle')?.remove();

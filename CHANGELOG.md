@@ -2,7 +2,16 @@
 
 ## Unreleased
 
-## 1.4.1 — unreleased
+## 1.5.0 — 2026-12-20
+
+1.5.0 includes the security fixes prepared as 1.4.1, which was not released on its own.
+
+### Interface
+
+- Choose how the device frame looks from the Display panel: Auto, Modern, Classic, Compact, Minimal, Classic iPhone (Home button), Tablet, or Screen only.
+- Auto picks a frame from the connected model, such as a Home-button frame for iPhone SE or a tablet frame for iPad.
+- Pick a finish (Graphite, Black, Silver, Natural titanium, Deep blue) and turn side buttons and the frame shadow on or off. Choices are saved.
+- The frame follows the picture's real size and rotation, including which side the camera sits on in landscape. Touch input still maps to the picture, not the frame.
 
 ### Security
 
