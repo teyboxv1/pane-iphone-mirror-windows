@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add a Simplified Chinese README (`README.zh-CN.md`) with a language switcher in the English README.
 
 ## 1.5.0 — 2026-12-20
 
