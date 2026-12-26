@@ -1,8 +1,25 @@
-# Pane
+<p align="center">
+  <img src="handset/web/logo.png" width="128" alt="Pane">
+</p>
 
-[English](README.md) | [简体中文](README.zh-CN.md)
+<h1 align="center">Pane</h1>
 
-**在 Windows 上投屏并控制 iPhone。**
+<p align="center">
+  <b>在 Windows 上投屏并控制 iPhone。</b>
+</p>
+<p align="center">
+  <a href="README.md">English</a> | <a href="README.zh-CN.md">简体中文</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/teyboxv1/pane-iphone-mirror-windows/releases/latest"><img src="https://img.shields.io/badge/download-Pane.exe-0a84ff" alt="Download Pane.exe"></a>
+  <img src="https://img.shields.io/badge/platform-Windows-555555" alt="Windows">
+  <img src="https://img.shields.io/badge/license-GPL--3.0-555555" alt="GPL-3.0">
+</p>
+
+<p align="center">
+  <img src="docs/pane.gif" width="900" alt="Pane 在 Windows 上投屏 iPhone">
+</p>
 
 Pane 是一款 Windows 上的 iPhone 投屏工具，可以理解为 iPhone 版的 scrcpy：iPhone 或 iPad 的画面显示在电脑上，用鼠标和键盘控制，无需越狱、无需 Mac、手机上不用装任何 App。视频和输入都只留在你自己的电脑上。
 
